@@ -38,6 +38,10 @@ function writeScreeningState(state) {
     return state;
 }
 
+function createScreeningId() {
+    return `SCR-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 function screeningFinalStatus(moduleAResult, moduleBResult) {
 
     if (moduleAResult?.status === "Anomaly" || moduleBResult?.risk === "High") {
@@ -74,18 +78,22 @@ function moduleBExplanation(result) {
     if (result.error) {
         return `Module B could not complete the prediction: ${result.error}`;
     }
+    if (result.explanation) {
+        return result.explanation;
+    }
 
     const measurements = result.measurements || {};
     const predicted = result.predicted_168h
         ?? measurements.predicted_168h
+        ?? result.predictions?.Primary_Value_168h
         ?? result.predictions?.RDSon_mOhm_168h
-        ?? result.score;
-    const drift = Number(measurements.drift);
+        ?? null;
+    const driftPercentage = Number(measurements.drift_percentage);
     const predictedText = Number.isFinite(Number(predicted))
         ? Number(predicted).toFixed(4)
         : "unavailable";
-    const driftText = Number.isFinite(drift)
-        ? ` Drift relative to the 0h measurement is ${drift.toFixed(2)}%.`
+    const driftText = Number.isFinite(driftPercentage)
+        ? ` Absolute drift relative to 0h is ${driftPercentage.toFixed(2)}%.`
         : "";
 
     if (result.risk === "High") {
@@ -164,7 +172,7 @@ async function persistCompletedScreening(state) {
         .length;
     const user = JSON.parse(localStorage.getItem("vyomixUser") || "{}");
 
-    const response = await fetch(`${AUTH_API_URL}/screenings`, {
+    const response = await fetch(`${ML_API_URL}/screenings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -206,7 +214,16 @@ async function persistCompletedScreening(state) {
 window.vyomixStoreModuleA = function (data, filename) {
 
     const state = readScreeningState();
-    state.screeningId = state.screeningId || `SCR-${Date.now()}`;
+    if (state.completedAt || state.moduleA?.length) {
+        state.screeningId = null;
+        state.moduleA = [];
+        state.moduleB = [];
+        state.completedAt = null;
+    } else if (state.filename && state.filename !== filename) {
+        state.screeningId = null;
+        state.moduleB = [];
+    }
+    state.screeningId = state.screeningId || createScreeningId();
     state.filename = filename || state.filename || "screening.csv";
     state.moduleA = data.results || [];
     state.moduleATotal = data.total_components || state.moduleA.length;
@@ -215,20 +232,52 @@ window.vyomixStoreModuleA = function (data, filename) {
     return state;
 };
 
-window.vyomixStoreModuleB = async function (data, filename) {
+window.vyomixStoreModuleB = function (data, filename) {
 
     const state = readScreeningState();
-    state.screeningId = state.screeningId || `SCR-${Date.now()}`;
+    if (state.completedAt || state.moduleB?.length) {
+        state.screeningId = null;
+        state.moduleA = [];
+        state.moduleB = [];
+        state.completedAt = null;
+    } else if (state.filename && state.filename !== filename) {
+        state.screeningId = null;
+        state.moduleA = [];
+    }
+    state.screeningId = state.screeningId || createScreeningId();
     state.filename = filename || state.filename || "screening.csv";
     state.moduleB = data.results || [];
     state.moduleBAtRisk = data.high_risk_count || 0;
     writeScreeningState(state);
-
-    if (state.moduleA?.length) {
-        return persistCompletedScreening(state);
-    }
-
     return state;
+};
+
+window.vyomixPersistCompletedScreening = persistCompletedScreening;
+
+window.vyomixSaveAnalysisRun = async function (module, data, filename, screeningId) {
+    const user = JSON.parse(localStorage.getItem("vyomixUser") || "{}");
+    const results = data.results || [];
+    const response = await fetch(`${ML_API_URL}/analysis-runs`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            screening_id: screeningId,
+            user_email: user.email || "anonymous",
+            module,
+            filename: filename || "screening.csv",
+            total_components: data.total_components ?? results.length,
+            normal_count: data.normal_components ?? data.normal_count ?? 0,
+            anomaly_count: data.anomaly_components ?? 0,
+            high_risk_count: data.high_risk_count ?? 0,
+            review_count: data.review_components ?? data.review_count ?? 0,
+            results
+        })
+    });
+    const saved = await getResponseData(response);
+    if (!response.ok || !saved.success) {
+        throw new Error(getErrorMessage(saved, `${module} results could not be saved.`));
+    }
+    return saved;
 };
 
 
@@ -402,6 +451,156 @@ loadLoggedInUser();
 
 const loginForm =
     document.getElementById("loginForm");
+
+
+const forgotPassword = document.getElementById("forgotPassword");
+const passwordResetDialog = document.getElementById("passwordResetDialog");
+const passwordResetForm = document.getElementById("passwordResetForm");
+
+if (forgotPassword && passwordResetDialog && passwordResetForm) {
+    const resetEmail = document.getElementById("resetEmail");
+    const resetEmailGroup = document.getElementById("resetEmailGroup");
+    const resetCredentialsGroup = document.getElementById("resetCredentialsGroup");
+    const resetSubmitButton = document.getElementById("resetSubmitButton");
+    const resetAnotherEmail = document.getElementById("resetAnotherEmail");
+    const resetMessage = document.getElementById("resetMessage");
+    const resetDescription = document.getElementById("resetDialogDescription");
+    const resetOtp = document.getElementById("resetOtp");
+    const newPassword = document.getElementById("newPassword");
+    const confirmNewPassword = document.getElementById("confirmNewPassword");
+    const closeResetDialog = document.getElementById("closeResetDialog");
+
+    let codeRequested = false;
+
+    function resetDialogState() {
+        codeRequested = false;
+        passwordResetForm.reset();
+        resetEmailGroup.hidden = false;
+        resetCredentialsGroup.hidden = true;
+        resetAnotherEmail.hidden = true;
+        resetSubmitButton.textContent = "SEND VERIFICATION CODE";
+        resetDescription.textContent = "Enter the email address linked to your VYOMIX account.";
+        resetMessage.textContent = "";
+        resetMessage.classList.remove("error");
+    }
+
+    function setResetMessage(message, isError = false) {
+        resetMessage.textContent = message;
+        resetMessage.classList.toggle("error", isError);
+    }
+
+    async function requestResetCode(email) {
+        const response = await fetch(`${AUTH_API_URL}/send-otp`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email })
+        });
+        const data = await getResponseData(response);
+        if (!response.ok || !data.success) {
+            throw new Error(getErrorMessage(data, "Unable to send a verification code."));
+        }
+    }
+
+    forgotPassword.addEventListener("click", event => {
+        event.preventDefault();
+        resetDialogState();
+        const loginId = document.getElementById("loginId")?.value.trim() || "";
+        resetEmail.value = loginId.includes("@") ? loginId : "";
+        passwordResetDialog.showModal();
+        resetEmail.focus();
+    });
+
+    closeResetDialog.addEventListener("click", () => passwordResetDialog.close());
+    passwordResetDialog.addEventListener("click", event => {
+        if (event.target === passwordResetDialog) passwordResetDialog.close();
+    });
+    passwordResetDialog.addEventListener("close", resetDialogState);
+
+    resetAnotherEmail.addEventListener("click", () => {
+        codeRequested = false;
+        resetOtp.value = "";
+        newPassword.value = "";
+        confirmNewPassword.value = "";
+        resetEmailGroup.hidden = false;
+        resetCredentialsGroup.hidden = true;
+        resetAnotherEmail.hidden = true;
+        resetSubmitButton.textContent = "SEND VERIFICATION CODE";
+        resetDescription.textContent = "Enter the email address linked to your VYOMIX account.";
+        resetMessage.textContent = "";
+        resetEmail.focus();
+    });
+
+    passwordResetForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        resetMessage.classList.remove("error");
+
+        if (!codeRequested) {
+            const email = resetEmail.value.trim().toLowerCase();
+            if (!resetEmail.checkValidity()) {
+                resetEmail.reportValidity();
+                return;
+            }
+
+            resetSubmitButton.disabled = true;
+            resetSubmitButton.textContent = "SENDING...";
+            try {
+                await requestResetCode(email);
+                resetEmail.value = email;
+                resetEmailGroup.hidden = true;
+                resetCredentialsGroup.hidden = false;
+                resetAnotherEmail.hidden = false;
+                resetSubmitButton.textContent = "CHANGE PASSWORD";
+                resetDescription.textContent = `Enter the 6-digit code sent to ${email} and choose a new password.`;
+                codeRequested = true;
+                setResetMessage("The verification code expires in 5 minutes.");
+                resetOtp.focus();
+            } catch (error) {
+                setResetMessage(error.message || "Unable to send a verification code.", true);
+                resetSubmitButton.textContent = "SEND VERIFICATION CODE";
+            } finally {
+                resetSubmitButton.disabled = false;
+            }
+            return;
+        }
+
+        if (!passwordResetForm.reportValidity()) return;
+        if (newPassword.value !== confirmNewPassword.value) {
+            setResetMessage("The passwords do not match.", true);
+            confirmNewPassword.focus();
+            return;
+        }
+
+        resetSubmitButton.disabled = true;
+        resetSubmitButton.textContent = "UPDATING...";
+        try {
+            const response = await fetch(`${AUTH_API_URL}/reset-password`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: resetEmail.value.trim().toLowerCase(),
+                    otp: resetOtp.value.trim(),
+                    password: newPassword.value
+                })
+            });
+            const data = await getResponseData(response);
+            if (!response.ok || !data.success) {
+                throw new Error(getErrorMessage(data, "Unable to reset the password."));
+            }
+
+            const loginId = document.getElementById("loginId");
+            if (loginId) loginId.value = resetEmail.value;
+            document.getElementById("password").value = "";
+            passwordResetDialog.close();
+            alert("Your password has been updated. You can now log in with your new password.");
+            document.getElementById("password")?.focus();
+        } catch (error) {
+            setResetMessage(error.message || "Unable to reset the password.", true);
+        } finally {
+            resetSubmitButton.disabled = false;
+            resetSubmitButton.textContent = "CHANGE PASSWORD";
+        }
+    });
+}
 
 
 if (loginForm) {

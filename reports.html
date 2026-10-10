@@ -30,10 +30,6 @@
 
     <div class="sidebar-brand">
 
-        <div class="brand-symbol">
-            🚀
-        </div>
-
         <div>
 
             <h2>VYOMIX</h2>
@@ -912,7 +908,10 @@ function renderSavedReport(screening) {
     const body = document.getElementById("savedReportBody");
     report.style.display = "block";
     document.getElementById("savedReportTitle").textContent =
-        screening.screeningId + " • Completed Screening Report";
+        screening.screeningId + " • " +
+        (screening.analysis_module
+            ? `${screening.analysis_module} Analysis Report`
+            : "Completed Screening Report");
     document.getElementById("savedReportSummary").textContent =
         `${reportTotal} components | Module A anomalies: ${reportSummary.moduleAAnomalies} | ` +
         `Module B at-risk: ${reportSummary.moduleBAtRisk} | Review: ${reportSummary.review} | ` +
@@ -935,7 +934,7 @@ function renderSavedReport(screening) {
             moduleA.status || "-",
             moduleA.score ?? moduleA.anomaly_score ?? "-",
             moduleAReason,
-            predictions.RDSon_mOhm_168h ?? measurements.predicted_168h ?? "-",
+            predictions.Primary_Value_168h ?? measurements.predicted_168h ?? predictions.RDSon_mOhm_168h ?? "-",
             measurements.drift ?? "-",
             moduleB.risk || "-",
             moduleBReason,
@@ -955,7 +954,7 @@ function renderSavedReport(screening) {
 }
 
 fetch(
-    "http://127.0.0.1:8000/screenings/summary?user_email=" +
+    "http://127.0.0.1:8003/screenings/summary?user_email=" +
     encodeURIComponent(reportsUser.email || "anonymous")
 )
     .then(response => response.json())

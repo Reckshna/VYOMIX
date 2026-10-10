@@ -1,0 +1,2 @@
+Component_ID,Component_Type,Lot_ID,IGSS_uA_0h,IGSS_uA_24h,IDSS_uA_0h,IDSS_uA_24h,VGSth_V_0h,VGSth_V_24h,RDSon_mOhm_0h,RDSon_mOhm_24h
+Q001,MOSFET,LOT-001,0.12,0.13,0.16,0.17,2.76,2.78,29,29.2

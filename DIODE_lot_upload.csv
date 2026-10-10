@@ -1,0 +1,2 @@
+Component_ID,Component_Type,Lot_ID,ForwardVoltage_V_0h,ForwardVoltage_V_24h,ForwardCurrent_mA_0h,ForwardCurrent_mA_24h,ReverseLeakage_uA_0h,ReverseLeakage_uA_24h,ReverseVoltage_V_0h,ReverseVoltage_V_24h
+D001,DIODE,LOT-001,0.673,0.67,9.91,10.04,0.019,0.022,5.01,5.03

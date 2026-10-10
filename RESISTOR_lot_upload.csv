@@ -1,0 +1,2 @@
+Component_ID,Component_Type,Lot_ID,Resistance_Ohm_0h,Resistance_Ohm_24h,Voltage_V_0h,Voltage_V_24h,Current_A_0h,Current_A_24h,Power_W_0h,Power_W_24h
+R001,RESISTOR,LOT-001,10008.700000000001,10017.1,5.01,5.01,0.0005,0.0005,0.00251,0.00251

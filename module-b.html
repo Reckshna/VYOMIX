@@ -12,6 +12,8 @@
 
     <link rel="stylesheet" href="style.css">
 
+    <script src="module-upload.js"></script>
+
 </head>
 
 
@@ -25,10 +27,6 @@
 <aside class="sidebar">
 
     <div class="sidebar-brand">
-
-        <div class="brand-symbol">
-            🚀
-        </div>
 
         <div>
 
@@ -182,8 +180,8 @@
 
             <div class="user-profile">
 
-                <div class="user-avatar">
-                    👤
+                <div class="user-avatar" id="userAvatar">
+                    U
                 </div>
 
                 <div class="user-details">
@@ -235,6 +233,75 @@
 
     </section>
 
+    <section class="mode-selector">
+
+        <div class="section-header">
+            <div>
+                <h3>What do you want to monitor?</h3>
+                <p>Choose a component or circuit dataset for Module B drift prediction.</p>
+            </div>
+            <span>Monitoring Mode</span>
+        </div>
+
+        <div class="mode-grid mode-grid-batch">
+            <button type="button" class="mode-card active" data-mode="single" aria-pressed="true">
+                <div class="mode-card-head">
+                    <span class="mode-icon">◉</span>
+                    <span class="mode-badge">SINGLE COMPONENT</span>
+                </div>
+                <h4>Single Component</h4>
+                <p>Predict future behavior for one component of the selected type.</p>
+            </button>
+            <button type="button" class="mode-card" data-mode="circuit" aria-pressed="false">
+                <div class="mode-card-head">
+                    <span class="mode-icon">▣</span>
+                    <span class="mode-badge">FULL CIRCUIT</span>
+                </div>
+                <h4>Full Circuit</h4>
+                <p>Predict each supported component independently and aggregate its screening results.</p>
+            </button>
+            <button type="button" class="mode-card" data-mode="lot" aria-pressed="false">
+                <div class="mode-card-head">
+                    <span class="mode-icon">▤</span>
+                    <span class="mode-badge">LOT / BATCH</span>
+                </div>
+                <h4>Lot / Batch</h4>
+                <p>Predict 168h behavior for many items of one component type.</p>
+            </button>
+        </div>
+    </section>
+
+    <section class="content-card">
+        <div class="section-header">
+            <div>
+                <h3>Analysis Information</h3>
+                <p>Provide an identifier and lot context for the uploaded data.</p>
+            </div>
+            <span>Configuration</span>
+        </div>
+        <div class="screening-file-info configuration-grid">
+            <div class="screening-info-box" id="singleComponentFields">
+                <label for="componentType">Component Type</label>
+                <select id="componentType">
+                    <option value="mosfet">MOSFET</option>
+                    <option value="resistor">Resistor</option>
+                    <option value="diode">Diode</option>
+                    <option value="capacitor">Capacitor</option>
+                </select>
+                <label for="componentId">Component ID</label>
+                <input id="componentId" type="text" placeholder="e.g. Q01" required>
+            </div>
+            <div class="screening-info-box" id="circuitFields" hidden>
+                <label for="circuitId">Circuit ID</label>
+                <input id="circuitId" type="text" placeholder="e.g. CIR-001" required>
+            </div>
+            <div class="screening-info-box">
+                <label for="lotId">Lot / Batch ID</label>
+                <input id="lotId" type="text" placeholder="Optional lot or batch ID">
+            </div>
+        </div>
+    </section>
+
     <!-- =================================================
          UPLOAD CARD
     ================================================= -->
@@ -245,15 +312,10 @@
 
             <div>
 
-                <h3>
-                    Upload Screening Data
-                </h3>
+                <h3 id="uploadHeading">Upload MOSFET Data</h3>
 
-                <p>
-
-                    Upload a CSV file containing burn-in
-                    measurement data.
-
+                <p id="uploadDescription">
+                    Upload one MOSFET's measurement data as a CSV.
                 </p>
 
             </div>
@@ -277,12 +339,12 @@
 
 
             <h3>
-                Upload Component Data
+                <span id="dropHeading">Upload Single MOSFET CSV</span>
             </h3>
 
 
             <p>
-                Drag &amp; drop your CSV file here
+                <span id="dropDescription">Drag &amp; drop the MOSFET CSV file here</span>
             </p>
 
 
@@ -365,6 +427,11 @@
                     0
                 </strong>
 
+            </div>
+
+            <div class="file-info-item">
+                <span>Validation Status</span>
+                <strong id="validationStatus">Waiting</strong>
             </div>
 
         </div>
@@ -550,7 +617,7 @@
                         </th>
 
                         <th>
-                            Predicted 168h (RDSon)
+                            Predicted 168h Primary Value
                         </th>
 
                         <th>
@@ -947,13 +1014,13 @@ dropArea.addEventListener(
    HANDLE FILE
 ===================================================== */
 
-function handleFile(file) {
+async function handleFile(file) {
 
 
     /* CHECK FILE TYPE */
 
     if (
-        !file.name
+        !file?.name
             .toLowerCase()
             .endsWith(".csv")
     ) {
@@ -976,56 +1043,33 @@ function handleFile(file) {
 
 
 
-    selectedFileObject =
-        file;
-
     localStorage.removeItem(
         MODULE_B_RESULT_STORAGE_KEY
     );
 
+    predictButton.disabled = true;
+    resultsBody.replaceChildren();
+    resultsEmpty.style.display = "flex";
+    resultsTableContainer.style.display = "none";
+    explanationEmpty.style.display = "flex";
+    explanationContent.style.display = "none";
+    resultStatus.textContent = "Waiting for data";
+    resetCounts();
+    uploadMessage.textContent = "Validating CSV data...";
+    uploadMessage.className = "upload-message info";
 
-
-    /* FILE NAME */
-
-    selectedFile.textContent =
-        "Selected: " + file.name;
-
-
-
-    /* FILE DETAILS */
-
-    fileName.textContent =
-        file.name;
-
-
-    fileSize.textContent =
-        formatFileSize(
-            file.size
-        );
-
-
-    fileInformation.style.display =
-        "grid";
-
-
-    predictButton.disabled =
-        false;
-
-
-
-    /* MESSAGE */
-
-    uploadMessage.textContent =
-        "CSV file selected successfully.";
-
-    uploadMessage.className =
-        "upload-message success";
-
-
-
-    /* READ FILE */
-
-    readCSV(file);
+    try {
+        const preparedFile = await moduleUpload.prepare(file);
+        selectedFileObject = preparedFile;
+        moduleUpload.displayFile(file);
+        readCSV(preparedFile);
+    } catch (error) {
+        selectedFileObject = null;
+        resetCounts();
+        predictButton.disabled = true;
+        uploadMessage.textContent = error.message;
+        uploadMessage.className = "upload-message error";
+    }
 
 }
 
@@ -1385,6 +1429,23 @@ function formatFileSize(bytes) {
 
 }
 
+const moduleUpload = window.VyomixModuleUpload.configure({
+    buttonId: "predictButton",
+    componentLabel: "MOSFET",
+    actionLabel: "drift prediction",
+    singleButton: "📈 Predict Component Drift",
+    circuitButton: "📈 Predict Circuit Drift",
+    lotButton: "📈 Predict Lot / Batch",
+    formatSize: formatFileSize,
+    onValidation(result) {
+        componentCount.textContent = result.count.toLocaleString();
+    },
+    onContextChange() {
+        const sourceFile = moduleUpload.getSourceFile();
+        if (sourceFile) handleFile(sourceFile);
+    }
+});
+
 
 
 /* =====================================================
@@ -1540,34 +1601,42 @@ predictButton.addEventListener(
                SUCCESS MESSAGE
             ========================================== */
 
-            uploadMessage.textContent =
-                "Module B prediction completed.";
-
-            uploadMessage.className =
-                "upload-message success";
-
-
-            resultStatus.textContent =
-                "Prediction Complete";
-
-
-
             /* ==========================================
                SUMMARY
             ========================================== */
 
+            const generatedPredictions = data.prediction_count ?? 0;
+            const unavailableCount = Math.max(
+                0,
+                (data.results || []).length - generatedPredictions
+            );
+            uploadMessage.textContent = generatedPredictions
+                ? `Generated ${generatedPredictions} Module B forecast(s) using 0h and 24h inputs. The 10%/20% drift rules are demo thresholds, not validated engineering limits.`
+                : "No trained Module B forecast is configured for these component types. Results are marked for review.";
+            uploadMessage.className = generatedPredictions
+                ? "upload-message info"
+                : "upload-message error";
+            resultStatus.textContent = generatedPredictions
+                ? "Forecast Complete"
+                : "Model Unavailable";
+
             predictionCount.textContent =
-                data.prediction_count ?? data.results?.length ?? 0;
+                data.normal_count ??
+                (data.results || []).filter(result => result.risk !== "High" && result.risk !== "Review").length;
 
 
             highRiskCount.textContent =
-                data.high_risk_count ?? 0;
+                data.high_risk_count ??
+                (data.results || []).filter(result => result.risk === "High").length;
 
 
             pendingCount.textContent =
-                "0";
+                data.review_count ??
+                (data.results || []).filter(result => result.risk === "Review").length;
 
             updateRiskSummary(data.results);
+            totalComponents.textContent =
+                (data.total_components ?? data.results?.length ?? 0).toLocaleString();
 
 
 
@@ -1598,9 +1667,7 @@ predictButton.addEventListener(
                 const measurements = result.measurements || {};
                 const predictedValue = result.predicted_168h
                     ?? measurements.predicted_168h
-                    ?? result.predictions?.RDSon_mOhm_168h
-                    ?? result.score
-                    ?? result.model_score;
+                    ?? result.predictions?.Primary_Value_168h;
                 const scoreDisplay = predictedValue === undefined || predictedValue === null
                     ? (result.error || "Unavailable")
                     : Number(predictedValue).toFixed(4);
@@ -1640,21 +1707,60 @@ predictButton.addEventListener(
             explanationContent.style.display =
                 "block";
 
-            const completedScreening = await window.vyomixStoreModuleB(
+            const activeScreening = window.vyomixStoreModuleB(
                 data,
                 selectedFileObject.name
             );
-            uploadMessage.textContent = completedScreening.results?.length
-                ? "Module B prediction completed. Screening " +
-                  completedScreening.screeningId + " is saved."
-                : "Module B prediction completed. Run Module A first to save the final screening.";
+            let analysisRunSaved = false;
+            try {
+                await window.vyomixSaveAnalysisRun(
+                    "Module B",
+                    data,
+                    selectedFileObject.name,
+                    activeScreening.screeningId
+                );
+                analysisRunSaved = true;
+            } catch (saveError) {
+                console.error("Unable to save Module B analysis:", saveError);
+                uploadMessage.textContent =
+                    `Module B analysis completed, but its results could not be saved: ${saveError.message}`;
+                uploadMessage.className = "upload-message error";
+            }
+
+            if (activeScreening.moduleA?.length) {
+                try {
+                    const completedScreening =
+                        await window.vyomixPersistCompletedScreening(activeScreening);
+                    uploadMessage.textContent =
+                        `Module B forecast and demo risk classification completed. ` +
+                        `Combined screening ${completedScreening.screeningId} is saved to History, Dashboard, and Reports.`;
+                    uploadMessage.className = "upload-message success";
+                } catch (saveError) {
+                    console.error("Unable to save combined screening:", saveError);
+                    if (analysisRunSaved) {
+                        uploadMessage.textContent =
+                            `Module B results are saved to History, Dashboard, and Reports, ` +
+                            `but the combined screening could not be saved: ${saveError.message}`;
+                        uploadMessage.className = "upload-message error";
+                    }
+                }
+            } else if (analysisRunSaved) {
+                uploadMessage.textContent =
+                    "Module B results are saved to History, Dashboard, and Reports. " +
+                    "Run Module A with the same dataset to add the combined screening decision.";
+                uploadMessage.className = "upload-message success";
+            }
 
 
             explanationText.textContent =
-                `Module B processed ${
+                `Module B generated ${
                     data.prediction_count ?? data.results?.length ?? 0
-                } component predictions. ` +
-                `${data.high_risk_count ?? 0} were classified as high risk. Each row includes the actual 168h prediction and drift-based explanation.`;
+                } component forecast(s). ` +
+                `${data.high_risk_count ?? 0} component(s) are high risk and ` +
+                `${data.review_count ?? 0} require review under the demo decision thresholds. ` +
+                (unavailableCount
+                    ? `${unavailableCount} component(s) had no configured forecast model.`
+                    : "The demo thresholds are not validated engineering limits.");
 
         }
 
@@ -1709,9 +1815,12 @@ predictButton.addEventListener(
             predictButton.disabled =
                 false;
 
-
             predictButton.textContent =
-                "📈 Run Drift Prediction";
+                moduleUpload.getMode() === "single"
+                    ? "📈 Predict Component Drift"
+                    : moduleUpload.getMode() === "lot"
+                        ? "📈 Predict Lot / Batch"
+                        : "📈 Predict Circuit Drift";
 
         }
 
@@ -1764,9 +1873,7 @@ if (savedModuleBResult) {
             const predictedValue =
                 result.predicted_168h
                 ?? measurements.predicted_168h
-                ?? result.predictions?.RDSon_mOhm_168h
-                ?? result.score
-                ?? result.model_score;
+                ?? result.predictions?.Primary_Value_168h;
             const finalStatus = result.risk === "High"
                 ? "FAIL / HIGH RISK"
                 : result.risk === "Review"
@@ -1803,10 +1910,11 @@ if (savedModuleBResult) {
             "block";
 
         explanationText.textContent =
-            `Module B processed ${
+            `Module B generated ${
                 data.prediction_count ?? data.results?.length ?? 0
-            } component predictions. ` +
-            `${data.high_risk_count ?? 0} were classified as high risk. Each row includes the actual 168h prediction and drift-based explanation.`;
+            } component forecast(s). ` +
+            `${data.high_risk_count ?? 0} component(s) are high risk and ` +
+            `${data.review_count ?? 0} require review under the demo decision thresholds.`;
 
     } catch (error) {
 

@@ -4,11 +4,9 @@ from pydantic import BaseModel
 
 import csv
 import io
-
-try:
-    from model_runner import run_gmm, run_anomaly, run_forecast
-except ModuleNotFoundError:
-    from backend.model_runner import run_gmm, run_anomaly, run_forecast
+import os
+import requests
+from typing import Dict, List
 
 
 # =========================================================
@@ -17,8 +15,8 @@ except ModuleNotFoundError:
 
 app = FastAPI(
     title="VYOMIX ML Backend",
-    description="AI backend for VYOMIX Module A and Module B",
-    version="1.0.0"
+    description="AI backend for VYOMIX component screening",
+    version="3.0.0"
 )
 
 
@@ -36,274 +34,58 @@ app.add_middleware(
 
 
 # =========================================================
-# MODULE A - EXACT 32 MODEL INPUT FEATURES
+# TRAINED ML API
 # =========================================================
 
-MODULE_A_FEATURES = [
-
-    "IGSS_uA_0h",
-    "IGSS_uA_24h",
-    "IGSS_uA_96h",
-
-    "IDSS_uA_0h",
-    "IDSS_uA_24h",
-    "IDSS_uA_96h",
-
-    "VGSth_V_0h",
-    "VGSth_V_24h",
-    "VGSth_V_96h",
-
-    "RDSon_mOhm_0h",
-    "RDSon_mOhm_24h",
-    "RDSon_mOhm_96h",
-
-    "IGSS_uA_slope_0_24h",
-    "IGSS_uA_slope_24_96h",
-
-    "IDSS_uA_slope_0_24h",
-    "IDSS_uA_slope_24_96h",
-
-    "VGSth_V_slope_0_24h",
-    "VGSth_V_slope_24_96h",
-
-    "RDSon_mOhm_slope_0_24h",
-    "RDSon_mOhm_slope_24_96h",
-
-    "IGSS_uA_0h_lot_z",
-    "IGSS_uA_24h_lot_z",
-    "IGSS_uA_96h_lot_z",
-
-    "IDSS_uA_0h_lot_z",
-    "IDSS_uA_24h_lot_z",
-    "IDSS_uA_96h_lot_z",
-
-    "VGSth_V_0h_lot_z",
-    "VGSth_V_24h_lot_z",
-    "VGSth_V_96h_lot_z",
-
-    "RDSon_mOhm_0h_lot_z",
-    "RDSon_mOhm_24h_lot_z",
-    "RDSon_mOhm_96h_lot_z"
-]
+ML_MODEL_API = os.environ.get("VYOMIX_ML_API_URL", "http://127.0.0.1:8001").rstrip("/")
 
 
-BASE_MEASUREMENT_FEATURES = [
-    "IGSS_uA_0h", "IGSS_uA_24h", "IGSS_uA_96h",
-    "IDSS_uA_0h", "IDSS_uA_24h", "IDSS_uA_96h",
-    "VGSth_V_0h", "VGSth_V_24h", "VGSth_V_96h",
-    "RDSon_mOhm_0h", "RDSon_mOhm_24h", "RDSon_mOhm_96h"
-]
+# =========================================================
+# COMPONENT TYPES
+# =========================================================
+
+SUPPORTED_COMPONENT_TYPES = {
+    "mosfet",
+    "resistor",
+    "diode",
+    "capacitor"
+}
 
 
-def build_module_a_values(row, rows):
-    """Build Module A's 32 features from processed or raw CSV columns."""
+# =========================================================
+# COMPONENT MEASUREMENT COLUMNS
+# =========================================================
 
-    if all(feature in row for feature in MODULE_A_FEATURES):
-        return [float(row[feature]) for feature in MODULE_A_FEATURES]
+COMPONENT_MEASUREMENTS = {
 
-    raw_columns = [
-        feature
-        for feature in BASE_MEASUREMENT_FEATURES
-        if not feature.endswith("_96h")
-    ]
-    missing = [feature for feature in raw_columns if feature not in row]
-    if missing:
-        raise ValueError(
-            "CSV must contain either the 32 processed model columns or "
-            "these raw measurement columns: " + ", ".join(missing)
-        )
-
-    values = [
-        float(row[feature]) if row.get(feature, "") != "" else float(
-            row[feature.replace("_96h", "_24h")]
-        )
-        for feature in BASE_MEASUREMENT_FEATURES
-    ]
-
-    for metric in ("IGSS_uA", "IDSS_uA", "VGSth_V", "RDSon_mOhm"):
-        value_0h = float(row[f"{metric}_0h"])
-        value_24h = float(row[f"{metric}_24h"])
-        value_96h = float(row.get(f"{metric}_96h") or value_24h)
-        values.extend([
-            (value_24h - value_0h) / 24,
-            (value_96h - value_24h) / 72
-        ])
-
-    for feature in BASE_MEASUREMENT_FEATURES:
-        population = [
-            float(item[feature]) if item.get(feature, "") != "" else float(
-                item[feature.replace("_96h", "_24h")]
-            )
-            for item in rows
-        ]
-        mean = sum(population) / len(population)
-        variance = sum((item - mean) ** 2 for item in population) / len(population)
-        standard_deviation = variance ** 0.5
-        value = (
-            float(row[feature]) if row.get(feature, "") != "" else float(
-                row[feature.replace("_96h", "_24h")]
-            )
-        )
-        values.append((value - mean) / standard_deviation if standard_deviation else 0.0)
-
-    return values
-
-
-MODULE_B_24H_FEATURES = [
-    "IGSS_uA_0h", "IGSS_uA_24h",
-    "IDSS_uA_0h", "IDSS_uA_24h",
-    "VGSth_V_0h", "VGSth_V_24h",
-    "RDSon_mOhm_0h", "RDSon_mOhm_24h"
-]
-
-
-def build_module_b_values(row, rows):
-    """Return the model's 32 values from precomputed or raw CSV features."""
-
-    if all(feature in row for feature in MODULE_A_FEATURES):
-        return [float(row[feature]) for feature in MODULE_A_FEATURES]
-
-    missing = [
-        feature for feature in BASE_MEASUREMENT_FEATURES
-        if feature not in row
-    ]
-
-    if missing:
-        raise ValueError(
-            "CSV must contain either the 32 processed model columns or "
-            "these raw measurement columns: " + ", ".join(missing)
-        )
-
-    values = [float(row[feature]) for feature in BASE_MEASUREMENT_FEATURES]
-
-    for metric in ("IGSS_uA", "IDSS_uA", "VGSth_V", "RDSon_mOhm"):
-        value_0h = float(row[f"{metric}_0h"])
-        value_24h = float(row[f"{metric}_24h"])
-        value_96h = float(row[f"{metric}_96h"])
-        values.extend([
-            (value_24h - value_0h) / 24,
-            (value_96h - value_24h) / 72
-        ])
-
-    for feature in BASE_MEASUREMENT_FEATURES:
-        population = [float(item[feature]) for item in rows]
-        mean = sum(population) / len(population)
-        variance = sum((item - mean) ** 2 for item in population) / len(population)
-        standard_deviation = variance ** 0.5
-        value = float(row[feature])
-        values.append((value - mean) / standard_deviation if standard_deviation else 0.0)
-
-    return values
-
-
-def get_drift_values(row):
-    """Return display values for the first available time-series metric."""
-
-    prefixes = (
-        "RDSon_mOhm",
+    "mosfet": [
         "IGSS_uA",
         "IDSS_uA",
-        "VGSth_V"
-    )
-    prefix = next(
-        (candidate for candidate in prefixes if f"{candidate}_0h" in row),
-        None
-    )
+        "VGS_th_V",
+        "RDS_on_mOhm"
+    ],
 
-    if prefix is None:
-        return None
+    "resistor": [
+        "Resistance_Ohm",
+        "Voltage_V_Resistor",
+        "Current_A",
+        "Power_W"
+    ],
 
-    value_0h = float(row[f"{prefix}_0h"])
-    value_24h = float(row[f"{prefix}_24h"])
-    slope = (value_24h - value_0h) / 24
-    predicted_168h = value_24h + (slope * 144)
+    "diode": [
+        "Forward_Voltage_V",
+        "Forward_Current_A",
+        "Reverse_Leakage_Current_uA",
+        "Reverse_Voltage_V"
+    ],
 
-    return {
-        "value_0h": round(value_0h, 4),
-        "value_24h": round(value_24h, 4),
-        "predicted_168h": round(predicted_168h, 4),
-        "drift": round(predicted_168h - value_0h, 4),
-        "safety_slope": round(slope, 4)
-    }
-
-
-def classify_module_b_risk(measurements):
-    """Classify a Module B forecast using the percentage drift relative to 0h."""
-
-    if not measurements:
-        return "Normal"
-
-    value_0h = measurements.get("value_0h")
-    drift = measurements.get("drift")
-    predicted_168h = measurements.get("predicted_168h")
-
-    if value_0h in (None, "") or predicted_168h in (None, ""):
-        return "Normal"
-
-    if float(value_0h) == 0:
-        return "Normal"
-
-    drift_percent = float(drift) if drift not in (None, "") else 0.0
-    if drift_percent >= 25.0:
-        return "High"
-    if drift_percent >= 10.0:
-        return "Review"
-    return "Normal"
-
-
-def predict_from_24h_values(row):
-    """Forecast each supported measurement with the trained Module B model."""
-
-    for feature in MODULE_B_24H_FEATURES:
-        if feature not in row:
-            raise ValueError(
-                "Module B requires 0h and 24h columns for IGSS, IDSS, "
-                "VGSth, and RDSon."
-            )
-
-    values = [float(row[feature]) for feature in MODULE_B_24H_FEATURES]
-    predictions_list = run_forecast(values)
-    predictions = {
-        f"{metric}_168h": round(predictions_list[index], 4)
-        for index, metric in enumerate(
-            ("IGSS_uA", "IDSS_uA", "VGSth_V", "RDSon_mOhm")
-        )
-    }
-    measurements = {
-        "value_0h": round(float(row["RDSon_mOhm_0h"]), 4),
-        "value_24h": round(float(row["RDSon_mOhm_24h"]), 4),
-        "predicted_168h": predictions["RDSon_mOhm_168h"],
-        "drift": round(
-            (
-                predictions["RDSon_mOhm_168h"]
-                - float(row["RDSon_mOhm_0h"])
-            )
-            / float(row["RDSon_mOhm_0h"])
-            * 100,
-            4
-        ),
-        "prediction_method": "ML forecast"
-    }
-
-    actual_key = "RDSon_mOhm_168h"
-    if actual_key in row and row[actual_key] != "":
-        actual = float(row[actual_key])
-        error = actual - predictions["RDSon_mOhm_168h"]
-        measurements["actual_168h"] = round(actual, 4)
-        measurements["prediction_error"] = round(error, 4)
-        measurements["absolute_percentage_error"] = round(
-            abs(error) / abs(actual) * 100 if actual else 0.0,
-            4
-        )
-
-    return measurements, predictions
-
-
-# =========================================================
-# GMM THRESHOLD
-# =========================================================
-
-GMM_THRESHOLD = 348.28
+    "capacitor": [
+        "Capacitance_uF",
+        "ESR_Ohm",
+        "Leakage_Current_mA",
+        "Voltage_V_Capacitor"
+    ]
+}
 
 
 # =========================================================
@@ -311,8 +93,721 @@ GMM_THRESHOLD = 348.28
 # =========================================================
 
 class ModelInput(BaseModel):
+    values: List[float]
 
-    values: list[float]
+
+# =========================================================
+# HELPER FUNCTIONS
+# =========================================================
+
+def normalize_component_type(value):
+
+    value = str(value or "").strip().lower()
+
+    if "mos" in value:
+        return "mosfet"
+
+    if "res" in value:
+        return "resistor"
+
+    if "diode" in value:
+        return "diode"
+
+    if "capac" in value:
+        return "capacitor"
+
+    return value
+
+
+def safe_float(value):
+
+    if value is None or value == "":
+        raise ValueError("Missing numeric value.")
+
+    number = float(value)
+
+    if number != number:
+        raise ValueError("Invalid numeric value.")
+
+    return number
+
+
+def get_component_id(row, index=0):
+
+    return (
+        row.get("Component_ID")
+        or row.get("component_id")
+        or row.get("Part_ID")
+        or row.get("part_id")
+        or row.get("ID")
+        or row.get("id")
+        or f"Component-{index + 1}"
+    )
+
+
+def get_component_type(row):
+
+    return normalize_component_type(
+        row.get("Component_Type")
+        or row.get("component_type")
+        or row.get("Type")
+        or row.get("type")
+        or row.get("Component")
+        or row.get("component")
+    )
+
+
+def get_lot_id(row):
+
+    return (
+        row.get("Lot_ID")
+        or row.get("lot_id")
+        or row.get("Lot")
+        or row.get("lot")
+        or row.get("Batch_ID")
+        or row.get("batch_id")
+        or "-"
+    )
+
+
+def get_time(row):
+
+    value = (
+        row.get("Time_h")
+        or row.get("time_h")
+        or row.get("Time")
+        or row.get("time")
+    )
+
+    if value == "":
+        return None
+
+    try:
+        return float(value)
+    except Exception:
+        return None
+
+
+# =========================================================
+# CSV READER
+# =========================================================
+
+async def read_csv_file(file):
+
+    if not file.filename:
+        raise ValueError("No file was selected.")
+
+    if not file.filename.lower().endswith(".csv"):
+        raise ValueError("Please upload a CSV file.")
+
+    file_bytes = await file.read()
+
+    text = file_bytes.decode("utf-8-sig")
+
+    reader = csv.DictReader(
+        io.StringIO(text)
+    )
+
+    raw_rows = list(reader)
+
+    if not raw_rows:
+        raise ValueError(
+            "CSV file contains no component records."
+        )
+
+    rows = []
+
+    for raw_row in raw_rows:
+
+        row = {}
+
+        for key, value in raw_row.items():
+
+            if key is None:
+                continue
+
+            clean_key = (
+                key.strip()
+                .lstrip("\ufeff")
+            )
+
+            row[clean_key] = (
+                value or ""
+            ).strip()
+
+        rows.append(row)
+
+    return rows
+
+
+# =========================================================
+# CHECK DATASET FORMAT
+# =========================================================
+
+def is_long_format(rows):
+
+    if not rows:
+        return False
+
+    return (
+        "Time_h" in rows[0]
+        and "Primary_Value" in rows[0]
+        and "Component_ID" in rows[0]
+        and "Component_Type" in rows[0]
+    )
+
+
+# =========================================================
+# CSV VALIDATION
+# =========================================================
+
+def validate_screening_rows(rows):
+
+    errors = []
+    warnings = []
+
+    if not rows:
+        return {
+            "valid": False,
+            "errors": ["CSV contains no rows."],
+            "warnings": [],
+            "row_count": 0,
+            "component_count": 0,
+            "component_types": [],
+            "duplicate_ids": []
+        }
+
+    # =====================================================
+    # LONG FORMAT
+    # =====================================================
+
+    if is_long_format(rows):
+
+        required_columns = [
+            "Component_ID",
+            "Component_Type",
+            "Lot_ID",
+            "Time_h",
+            "Primary_Value"
+        ]
+
+        for column in required_columns:
+
+            if column not in rows[0]:
+
+                errors.append(
+                    f"Missing required column: {column}"
+                )
+
+        component_ids = set()
+        component_types = set()
+
+        grouped = {}
+
+        for index, row in enumerate(rows):
+
+            component_id = get_component_id(
+                row,
+                index
+            )
+
+            component_type = get_component_type(row)
+
+            component_ids.add(component_id)
+            component_types.add(component_type)
+
+            if component_type not in SUPPORTED_COMPONENT_TYPES:
+
+                errors.append(
+                    f"{component_id}: unsupported component type."
+                )
+
+                continue
+
+            time_h = get_time(row)
+
+            if time_h is None:
+
+                errors.append(
+                    f"{component_id}: invalid Time_h."
+                )
+
+                continue
+
+            try:
+                safe_float(row.get("Primary_Value"))
+            except Exception:
+
+                errors.append(
+                    f"{component_id}: invalid Primary_Value."
+                )
+
+            key = component_id
+
+            if key not in grouped:
+                grouped[key] = []
+
+            grouped[key].append(time_h)
+
+        # Check required time points
+
+        for component_id, times in grouped.items():
+
+            required_times = {0.0, 24.0, 96.0}
+
+            available = set(times)
+
+            missing_times = (
+                required_times - available
+            )
+
+            if missing_times:
+
+                errors.append(
+                    f"{component_id}: missing required "
+                    f"time points {sorted(missing_times)}."
+                )
+
+        return {
+
+            "valid": len(errors) == 0,
+
+            "errors": errors,
+
+            "warnings": warnings,
+
+            "row_count": len(rows),
+
+            "component_count": len(
+                component_ids
+            ),
+
+            "component_types": sorted(
+                component_types
+            ),
+
+            "duplicate_ids": []
+
+        }
+
+    # =====================================================
+    # OLD/WIDE FORMAT
+    # =====================================================
+
+    errors.append(
+        "Unsupported CSV format. "
+        "VYOMIX screening requires the long-format dataset "
+        "with Time_h and Primary_Value columns."
+    )
+
+    return {
+
+        "valid": False,
+
+        "errors": errors,
+
+        "warnings": warnings,
+
+        "row_count": len(rows),
+
+        "component_count": 0,
+
+        "component_types": [],
+
+        "duplicate_ids": []
+
+    }
+
+
+# =========================================================
+# GROUP COMPONENT RECORDS
+# =========================================================
+
+def group_component_rows(rows):
+
+    grouped = {}
+
+    for index, row in enumerate(rows):
+
+        component_id = get_component_id(
+            row,
+            index
+        )
+
+        if component_id not in grouped:
+
+            grouped[component_id] = []
+
+        grouped[component_id].append(row)
+
+    return grouped
+
+
+# =========================================================
+# FIND ROW AT TIME
+# =========================================================
+
+def find_time_row(component_rows, target_time):
+
+    for row in component_rows:
+
+        time_h = get_time(row)
+
+        if time_h == target_time:
+            return row
+
+    return None
+
+
+# =========================================================
+# BUILD MEASUREMENTS FOR MODULE A
+# =========================================================
+
+def build_measurements(
+    component_type,
+    row_0h
+):
+
+    fields = COMPONENT_MEASUREMENTS[
+        component_type
+    ]
+
+    measurements = {}
+
+    for field in fields:
+
+        value = row_0h.get(field)
+
+        measurements[field] = safe_float(value)
+
+    return measurements
+
+
+# =========================================================
+# GET PRIMARY VALUE
+# =========================================================
+
+def get_primary_value(row):
+
+    # Primary_Value is preferred
+
+    if row.get("Primary_Value") not in (
+        None,
+        ""
+    ):
+
+        return safe_float(
+            row["Primary_Value"]
+        )
+
+    # Fallback: determine primary parameter
+
+    parameter = str(
+        row.get("Primary_Parameter", "")
+    ).strip()
+
+    if parameter and parameter in row:
+
+        return safe_float(
+            row[parameter]
+        )
+
+    raise ValueError(
+        "Primary_Value is missing."
+    )
+
+
+# =========================================================
+# CALL TRAINED ML API
+# =========================================================
+
+def call_trained_ml_api(
+    component_type,
+    measurements,
+    value_0h,
+    value_24h
+):
+
+    payload = {
+
+        "component_type":
+            component_type.upper(),
+
+        "measurements":
+            measurements,
+
+        "value_0h":
+            value_0h,
+
+        "value_24h":
+            value_24h
+
+    }
+
+    try:
+
+        response = requests.post(
+            f"{ML_MODEL_API}/screen-component",
+            json=payload,
+            timeout=30
+        )
+
+    except requests.RequestException as error:
+
+        raise RuntimeError(
+            "Could not connect to trained ML API "
+            f"at {ML_MODEL_API}. "
+            f"Make sure api.py is running on port 8000. "
+            f"Error: {error}"
+        )
+
+    if response.status_code != 200:
+
+        raise RuntimeError(
+            f"ML API returned HTTP "
+            f"{response.status_code}: "
+            f"{response.text}"
+        )
+
+    data = response.json()
+
+    if not data.get("success"):
+
+        raise RuntimeError(
+            data.get(
+                "detail",
+                "ML API returned an unsuccessful response."
+            )
+        )
+
+    return data["result"]
+
+
+# =========================================================
+# MODULE A RESULT
+# =========================================================
+
+def build_module_a_result(
+    ml_result
+):
+
+    anomaly_detected = (
+        ml_result["anomaly_detected"]
+    )
+
+    if anomaly_detected:
+
+        status = "Anomaly"
+
+        explanation = (
+            f"Dynamic anomaly detected. "
+            f"Anomaly score "
+            f"{ml_result['anomaly_score']:.4f} "
+            f"exceeds the component-specific "
+            f"trained threshold."
+        )
+
+    else:
+
+        status = "Normal"
+
+        explanation = (
+            f"No dynamic anomaly detected. "
+            f"Anomaly score "
+            f"{ml_result['anomaly_score']:.4f} "
+            f"is within the trained normal range."
+        )
+
+    return {
+
+        "status":
+            status,
+
+        "score":
+            round(
+                ml_result["anomaly_score"],
+                4
+            ),
+
+        "threshold":
+            round(
+                ml_result["anomaly_threshold"],
+                4
+            ),
+
+        "method":
+            "Type-specific Gaussian Mixture Model",
+
+        "explanation":
+            explanation
+
+    }
+
+
+# =========================================================
+# MODULE B RESULT
+# =========================================================
+
+def classify_module_b_risk(ml_result):
+    decision = str(ml_result.get("decision", "")).upper()
+    if decision in {"HIGH RISK", "HIGH DRIFT"}:
+        return "High"
+    if decision == "REVIEW":
+        return "Review"
+
+    drift_percentage = ml_result.get("drift_percentage")
+    if drift_percentage is None:
+        value_0h = abs(float(ml_result.get("value_0h", 0)))
+        drift = abs(float(ml_result.get("drift", 0)))
+        drift_percentage = (drift / value_0h * 100) if value_0h else (0 if drift == 0 else float("inf"))
+    if drift_percentage >= 20:
+        return "High"
+    if drift_percentage >= 10:
+        return "Review"
+    return "Normal"
+
+
+def build_module_b_result(
+    ml_result
+):
+
+    risk = classify_module_b_risk(ml_result)
+    status = "High-Risk" if risk == "High" else "Review" if risk == "Review" else "Normal"
+
+    drift_percentage = (
+        ml_result["drift_percentage"]
+    )
+
+    explanation = (
+        f"Predicted 168h value is "
+        f"{ml_result['predicted_168h']:.6f}. "
+        f"Predicted drift from 0h is "
+        f"{drift_percentage:.2f}%."
+    )
+
+    return {
+
+        "status":
+            status,
+
+        "risk":
+            risk,
+
+        "predictions": {
+
+            "predicted_168h":
+                round(
+                    ml_result["predicted_168h"],
+                    6
+                )
+
+        },
+
+        "measurements": {
+
+            "value_0h":
+                round(
+                    ml_result["value_0h"],
+                    6
+                ),
+
+            "value_24h":
+                round(
+                    ml_result["value_24h"],
+                    6
+                ),
+
+            "predicted_168h":
+                round(
+                    ml_result["predicted_168h"],
+                    6
+                ),
+
+            "drift":
+                round(
+                    ml_result["drift"],
+                    6
+                ),
+
+            "drift_percentage":
+                round(
+                    drift_percentage,
+                    2
+                )
+
+        },
+
+        "method":
+            "Type-specific regression-based 168h prediction",
+
+        "explanation":
+            explanation
+
+    }
+
+
+# =========================================================
+# FINAL COMPONENT DECISION
+# =========================================================
+
+def determine_final_component_status(
+    module_a,
+    module_b
+):
+
+    if module_a["status"] == "Anomaly":
+
+        return (
+            "Rejected",
+            "Module A detected dynamic abnormal behaviour."
+        )
+
+    if module_b["status"] == "High-Risk":
+
+        return (
+            "Rejected",
+            "Module B predicts high future drift risk."
+        )
+
+    if module_b["status"] == "Review":
+
+        return (
+            "Review",
+            "Module B predicts review-level future drift."
+        )
+
+    return (
+        "Accepted",
+        "No dynamic anomaly or high predicted drift was detected."
+    )
+
+
+# =========================================================
+# CIRCUIT STATUS
+# =========================================================
+
+def determine_circuit_status(
+    component_results
+):
+
+    statuses = [
+        item["final_status"]
+        for item in component_results
+    ]
+
+    if "Rejected" in statuses:
+        return "Rejected"
+
+    if "Review" in statuses:
+        return "Review"
+
+    if statuses and all(
+        status == "Accepted"
+        for status in statuses
+    ):
+        return "Accepted"
+
+    return "Review"
 
 
 # =========================================================
@@ -323,11 +818,28 @@ class ModelInput(BaseModel):
 def home():
 
     return {
+
         "success": True,
-        "message": "VYOMIX ML Backend is working!",
-        "module_a": "/module-a",
-        "module_b": "/module-b",
-        "health": "/health"
+
+        "message":
+            "VYOMIX ML Backend is working.",
+
+        "version":
+            "3.0.0",
+
+        "trained_ml_api":
+            ML_MODEL_API,
+
+        "endpoints": {
+
+            "screening":
+                "/screening/analyze",
+
+            "health":
+                "/health"
+
+        }
+
     }
 
 
@@ -338,493 +850,517 @@ def home():
 @app.get("/health")
 def health():
 
+    ml_api_status = "unknown"
+
+    try:
+
+        response = requests.get(
+            f"{ML_MODEL_API}/",
+            timeout=5
+        )
+
+        if response.status_code == 200:
+            ml_api_status = "online"
+
+        else:
+            ml_api_status = "error"
+
+    except Exception:
+
+        ml_api_status = "offline"
+
     return {
-        "success": True,
-        "status": "healthy",
-        "service": "VYOMIX ML Backend"
+
+        "success":
+            True,
+
+        "status":
+            "healthy",
+
+        "service":
+            "VYOMIX ML Backend",
+
+        "version":
+            "3.0.0",
+
+        "trained_ml_api":
+            ml_api_status
+
     }
 
 
 # =========================================================
-# MODULE A
-# CSV → 32 FEATURES → GMM
+# COMPLETE SCREENING
 # =========================================================
 
-@app.post("/module-a")
-async def module_a(file: UploadFile = File(...)):
+@app.post("/screening/analyze")
+async def screening_analyze(
+
+    file: UploadFile = File(...),
+
+    screening_id: str = "",
+
+    circuit_id: str = "",
+
+    lot_id: str = "",
+
+    screening_type: str = "Burn-In"
+
+):
 
     try:
 
-        # -------------------------------------------------
-        # Check filename
-        # -------------------------------------------------
+        # =================================================
+        # READ CSV
+        # =================================================
 
-        if not file.filename:
+        rows = await read_csv_file(file)
 
-            return {
-                "success": False,
-                "module": "Module A",
-                "message": "No file was selected."
-            }
+        # =================================================
+        # VALIDATE
+        # =================================================
 
+        validation = validate_screening_rows(rows)
 
-        if not file.filename.lower().endswith(".csv"):
-
-            return {
-                "success": False,
-                "module": "Module A",
-                "message": "Please upload a CSV file."
-            }
-
-
-        # -------------------------------------------------
-        # Read uploaded CSV
-        # -------------------------------------------------
-
-        file_bytes = await file.read()
-
-        text = file_bytes.decode("utf-8-sig")
-
-        reader = csv.DictReader(
-            io.StringIO(text)
-        )
-
-        rows = list(reader)
-
-
-        if not rows:
+        if not validation["valid"]:
 
             return {
-                "success": False,
-                "module": "Module A",
-                "message": "CSV file contains no component records."
+
+                "success":
+                    False,
+
+                "message":
+                    "CSV validation failed.",
+
+                "validation":
+                    validation
+
             }
 
+        # =================================================
+        # GROUP COMPONENTS
+        # =================================================
 
-        # -------------------------------------------------
-        # Check required columns
-        # -------------------------------------------------
+        grouped = group_component_rows(rows)
 
-        csv_columns = reader.fieldnames or []
+        component_results = []
 
-        raw_columns = [
-            feature for feature in BASE_MEASUREMENT_FEATURES
-            if not feature.endswith("_96h")
-        ]
-        has_processed_columns = all(
-            column in csv_columns for column in MODULE_A_FEATURES
-        )
-        has_raw_columns = all(
-            column in csv_columns for column in raw_columns
-        )
+        # =================================================
+        # ANALYZE EACH COMPONENT
+        # =================================================
 
-        if not has_processed_columns and not has_raw_columns:
-
-            return {
-                "success": False,
-                "module": "Module A",
-                "message": "Required Module A columns are missing.",
-                "missing_columns": missing_columns
-            }
-
-
-        # -------------------------------------------------
-        # Process every component
-        # -------------------------------------------------
-
-        results = []
-
-        normal_count = 0
-
-        anomaly_count = 0
-
-        error_count = 0
-
-
-        for index, row in enumerate(rows):
+        for index, (
+            component_id,
+            component_rows
+        ) in enumerate(grouped.items()):
 
             try:
 
                 # -----------------------------------------
-                # Component ID
+                # BASIC INFORMATION
                 # -----------------------------------------
 
-                component_id = (
+                first_row = component_rows[0]
 
-                    row.get("part_id")
+                component_type = get_component_type(
+                    first_row
+                )
 
-                    or row.get("component_id")
+                component_lot = get_lot_id(
+                    first_row
+                )
 
-                    or row.get("id")
+                if component_lot == "-":
+                    component_lot = lot_id
 
-                    or f"Component-{index + 1}"
+                # -----------------------------------------
+                # GET REQUIRED TIME POINTS
+                # -----------------------------------------
+
+                row_0h = find_time_row(
+                    component_rows,
+                    0.0
+                )
+
+                row_24h = find_time_row(
+                    component_rows,
+                    24.0
+                )
+
+                if not row_0h:
+                    raise ValueError(
+                        "0h measurement is missing."
+                    )
+
+                if not row_24h:
+                    raise ValueError(
+                        "24h measurement is missing."
+                    )
+
+                # -----------------------------------------
+                # MODULE A MEASUREMENTS
+                # -----------------------------------------
+
+                measurements = build_measurements(
+                    component_type,
+                    row_0h
+                )
+
+                # -----------------------------------------
+                # MODULE B VALUES
+                # -----------------------------------------
+
+                value_0h = get_primary_value(
+                    row_0h
+                )
+
+                value_24h = get_primary_value(
+                    row_24h
+                )
+
+                # -----------------------------------------
+                # CALL TRAINED MODEL
+                # -----------------------------------------
+
+                ml_result = call_trained_ml_api(
+
+                    component_type=
+                        component_type,
+
+                    measurements=
+                        measurements,
+
+                    value_0h=
+                        value_0h,
+
+                    value_24h=
+                        value_24h
 
                 )
 
-
                 # -----------------------------------------
-                # Extract exact 32 values
-                # -----------------------------------------
-
-                values = build_module_a_values(row, rows)
-
-
-                # -----------------------------------------
-                # Run GMM
+                # MODULE A
                 # -----------------------------------------
 
-                score = run_gmm(values)
-
+                module_a = build_module_a_result(
+                    ml_result
+                )
 
                 # -----------------------------------------
-                # Determine status
+                # MODULE B
                 # -----------------------------------------
 
-                if score >= GMM_THRESHOLD:
+                module_b = build_module_b_result(
+                    ml_result
+                )
 
-                    status = "Anomaly"
+                # -----------------------------------------
+                # FINAL DECISION
+                # -----------------------------------------
 
-                    anomaly_count += 1
-
-                    explanation = (
-
-                        f"Dynamic lot-relative anomaly score {score:.2f} "
-
-                        f"exceeds the population threshold "
-
-                        f"of {GMM_THRESHOLD:.2f}."
-
+                final_status, reason = (
+                    determine_final_component_status(
+                        module_a,
+                        module_b
                     )
-
-                else:
-
-                    status = "Normal"
-
-                    normal_count += 1
-
-                    explanation = (
-
-                        f"Dynamic lot-relative anomaly score {score:.2f} "
-
-                        f"is below the population threshold "
-
-                        f"of {GMM_THRESHOLD:.2f}."
-
-                    )
-
+                )
 
                 # -----------------------------------------
-                # Save result
+                # RESULT
                 # -----------------------------------------
 
-                results.append({
+                component_results.append({
 
-                    "component_id": component_id,
+                    "component_id":
+                        component_id,
 
-                    "lot_batch": (
-                        row.get("lot_id")
-                        or row.get("lot")
-                        or row.get("batch_id")
-                        or row.get("batch")
-                        or "-"
-                    ),
+                    "component_type":
+                        component_type,
 
-                    "status": status,
+                    "circuit_id":
+                        circuit_id,
 
-                    "score": round(score, 4),
+                    "lot_id":
+                        component_lot,
 
-                    "anomaly_score": round(score, 4),
+                    "module_a":
+                        module_a,
 
-                    "threshold": GMM_THRESHOLD,
+                    "module_b":
+                        module_b,
 
-                    "detection_method": "Dynamic lot-relative outlier detection",
+                    "final_status":
+                        final_status,
 
-                    "comparison_basis": "Lot population features and lot z-scores",
-
-                    "explanation": explanation
+                    "reason":
+                        reason
 
                 })
 
+            except Exception as error:
 
-            except Exception as component_error:
+                # -----------------------------------------
+                # COMPONENT PROCESSING ERROR
+                # -----------------------------------------
 
-                error_count += 1
+                component_results.append({
 
+                    "component_id":
+                        component_id,
 
-                results.append({
+                    "component_type":
+                        get_component_type(
+                            component_rows[0]
+                        ),
 
-                    "component_id": (
+                    "circuit_id":
+                        circuit_id,
 
-                        row.get("part_id")
+                    "lot_id":
+                        get_lot_id(
+                            component_rows[0]
+                        ),
 
-                        or row.get("component_id")
+                    "module_a": {
 
-                        or row.get("id")
+                        "status":
+                            "Review",
 
-                        or f"Component-{index + 1}"
+                        "score":
+                            None,
 
-                    ),
+                        "threshold":
+                            None,
 
-                    "status": "Review",
+                        "method":
+                            "Trained ML API",
 
-                    "score": None,
+                        "explanation":
+                            str(error)
 
-                    "anomaly_score": None,
+                    },
 
-                    "threshold": GMM_THRESHOLD,
+                    "module_b": {
 
-                    "detection_method": "Dynamic lot-relative outlier detection",
+                        "status":
+                            "Review",
 
-                    "explanation": (
+                        "risk":
+                            "Review",
 
-                        "Unable to process this component: "
+                        "predictions":
+                            {},
 
-                        + str(component_error)
+                        "measurements":
+                            None,
 
-                    )
+                        "method":
+                            "Trained ML API",
+
+                        "explanation":
+                            str(error)
+
+                    },
+
+                    "final_status":
+                        "Review",
+
+                    "reason":
+                        f"Component could not be processed: {error}"
 
                 })
 
+        # =================================================
+        # CIRCUIT STATUS
+        # =================================================
 
-        # -------------------------------------------------
-        # Final response
-        # -------------------------------------------------
-
-        return {
-
-            "success": True,
-
-            "module": "Module A",
-
-            "filename": file.filename,
-
-            "total_components": len(rows),
-
-            "normal_components": normal_count,
-
-            "anomaly_components": anomaly_count,
-
-            "review_components": error_count,
-
-            "threshold": GMM_THRESHOLD,
-
-            "results": results
-
-        }
-
-
-    except Exception as error:
-
-        return {
-
-            "success": False,
-
-            "module": "Module A",
-
-            "message": str(error)
-
-        }
-
-
-@app.post("/module-a/predict")
-def module_a_predict(data: ModelInput):
-
-    try:
-
-        if len(data.values) != len(MODULE_A_FEATURES):
-            return {
-                "success": False,
-                "module": "Module A",
-                "message": "Exactly 32 input values are required."
-            }
-
-        score = run_gmm(data.values)
-
-        return {
-            "success": True,
-            "module": "Module A",
-            "score": score
-        }
-
-    except Exception as error:
-        return {
-            "success": False,
-            "module": "Module A",
-            "message": str(error)
-        }
-
-
-# =========================================================
-# MODULE B
-# =========================================================
-
-@app.post("/module-b")
-def module_b(data: ModelInput):
-
-    try:
-
-        if not data.values:
-
-            return {
-
-                "success": False,
-
-                "module": "Module B",
-
-                "message": "No values were provided."
-
-            }
-
-
-        score = run_anomaly(
-            data.values
+        circuit_status = determine_circuit_status(
+            component_results
         )
 
+        # =================================================
+        # COUNTS
+        # =================================================
+
+        accepted_count = sum(
+
+            1
+            for item in component_results
+            if item["final_status"] == "Accepted"
+
+        )
+
+        review_count = sum(
+
+            1
+            for item in component_results
+            if item["final_status"] == "Review"
+
+        )
+
+        rejected_count = sum(
+
+            1
+            for item in component_results
+            if item["final_status"] == "Rejected"
+
+        )
+
+        # =================================================
+        # RESPONSE
+        # =================================================
 
         return {
 
-            "success": True,
+            "success":
+                True,
 
-            "module": "Module B",
+            "screening_id":
+                screening_id,
 
-            "score": score
+            "circuit_id":
+                circuit_id,
+
+            "lot_id":
+                lot_id,
+
+            "screening_type":
+                screening_type,
+
+            "filename":
+                file.filename,
+
+            "total_components":
+                len(component_results),
+
+            "accepted_components":
+                accepted_count,
+
+            "review_components":
+                review_count,
+
+            "rejected_components":
+                rejected_count,
+
+            "circuit_status":
+                circuit_status,
+
+            "validation":
+                validation,
+
+            "results":
+                component_results
 
         }
-
 
     except Exception as error:
 
         return {
 
-            "success": False,
+            "success":
+                False,
 
-            "module": "Module B",
-
-            "message": str(error)
+            "message":
+                str(error)
 
         }
 
 
 # =========================================================
-# MODULE B CSV
-# CSV -> 32 FEATURES -> ANOMALY MODEL
+# SIMPLE MODULE A ENDPOINT
+# =========================================================
+
+@app.post("/module-a")
+async def module_a(
+    file: UploadFile = File(...)
+):
+
+    result = await screening_analyze(
+        file=file
+    )
+
+    if not result.get("success"):
+
+        return result
+
+    results = []
+
+    for item in result["results"]:
+
+        results.append({
+
+            "component_id":
+                item["component_id"],
+
+            "component_type":
+                item["component_type"],
+
+            **item["module_a"]
+
+        })
+
+    return {
+
+        "success":
+            True,
+
+        "module":
+            "Module A",
+
+        "total_components":
+            len(results),
+
+        "results":
+            results
+
+    }
+
+
+# =========================================================
+# SIMPLE MODULE B ENDPOINT
 # =========================================================
 
 @app.post("/module-b/analyze")
-async def module_b_csv(file: UploadFile = File(...)):
+async def module_b(
+    file: UploadFile = File(...)
+):
 
-    try:
+    result = await screening_analyze(
+        file=file
+    )
 
-        if not file.filename:
-            return {
-                "success": False,
-                "module": "Module B",
-                "message": "No file was selected."
-            }
+    if not result.get("success"):
 
-        if not file.filename.lower().endswith(".csv"):
-            return {
-                "success": False,
-                "module": "Module B",
-                "message": "Please upload a CSV file."
-            }
+        return result
 
-        text = (await file.read()).decode("utf-8-sig")
-        reader = csv.DictReader(io.StringIO(text))
-        rows = [
-            {
-                (key or "").strip().lstrip("\ufeff"): (value or "").strip()
-                for key, value in raw_row.items()
-            }
-            for raw_row in reader
-        ]
+    results = []
 
-        if not rows:
-            return {
-                "success": False,
-                "module": "Module B",
-                "message": "CSV file contains no component records."
-            }
+    for item in result["results"]:
 
-        results = []
-        high_risk_count = 0
+        results.append({
 
-        for index, row in enumerate(rows):
-            component_id = (
-                row.get("part_id")
-                or row.get("component_id")
-                or row.get("id")
-                or f"Component-{index + 1}"
-            )
+            "component_id":
+                item["component_id"],
 
-            try:
-                if all(feature in row for feature in MODULE_B_24H_FEATURES):
-                    measurements, predictions = predict_from_24h_values(row)
-                    score = predictions["RDSon_mOhm_168h"]
-                    risk = classify_module_b_risk(measurements)
-                    explanation = (
-                        "168h values were forecast from the eight observed 0h-to-24h inputs."
-                        f" Predicted RDSon drift is {measurements.get('drift', 0)}% relative to the 0h value."
-                        f" IGSS: {predictions['IGSS_uA_168h']};"
-                        f" IDSS: {predictions['IDSS_uA_168h']};"
-                        f" VGSth: {predictions['VGSth_V_168h']};"
-                        f" RDSon: {predictions['RDSon_mOhm_168h']}."
-                    )
-                else:
-                    values = build_module_b_values(row, rows)
-                    score = run_anomaly(values)
-                    risk = "High" if score >= GMM_THRESHOLD else "Normal"
-                    measurements = get_drift_values(row)
-                    predictions = {}
-                    explanation = (
-                        f"Anomaly score {score:.2f} "
-                        f"is classified as {risk.lower()} risk."
-                    )
+            "component_type":
+                item["component_type"],
 
-                if risk == "High":
-                    high_risk_count += 1
+            **item["module_b"]
 
-                results.append({
-                    "component_id": component_id,
-                    "lot_batch": (
-                        row.get("lot_id")
-                        or row.get("lot")
-                        or row.get("batch_id")
-                        or row.get("batch")
-                        or "-"
-                    ),
-                    "score": round(score, 4),
-                    "risk": risk,
-                    "status": risk,
-                    "measurements": measurements,
-                    "predictions": predictions,
-                    "model_score": round(score, 4),
-                    "explanation": explanation
-                })
+        })
 
-            except Exception as component_error:
-                results.append({
-                    "component_id": component_id,
-                    "score": None,
-                    "model_score": None,
-                    "risk": "Review",
-                    "measurements": None,
-                    "explanation": "Unable to process this component: " + str(component_error),
-                    "error": str(component_error)
-                })
+    return {
 
-        return {
-            "success": True,
-            "module": "Module B",
-            "total_components": len(rows),
-            "prediction_count": len(rows),
-            "high_risk_count": high_risk_count,
-            "results": results
-        }
+        "success":
+            True,
 
-    except Exception as error:
-        return {
-            "success": False,
-            "module": "Module B",
-            "message": str(error)
-        }
+        "module":
+            "Module B",
+
+        "total_components":
+            len(results),
+
+        "results":
+            results
+
+    }

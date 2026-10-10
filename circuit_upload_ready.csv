@@ -1,0 +1,5 @@
+Component_ID,Component_Type,Lot_ID,IGSS_uA_0h,IGSS_uA_24h,IDSS_uA_0h,IDSS_uA_24h,VGSth_V_0h,VGSth_V_24h,RDSon_mOhm_0h,RDSon_mOhm_24h,Resistance_Ohm_0h,Resistance_Ohm_24h,Voltage_V_0h,Voltage_V_24h,Current_A_0h,Current_A_24h,Power_W_0h,Power_W_24h,ForwardVoltage_V_0h,ForwardVoltage_V_24h,ForwardCurrent_mA_0h,ForwardCurrent_mA_24h,ReverseLeakage_uA_0h,ReverseLeakage_uA_24h,ReverseVoltage_V_0h,ReverseVoltage_V_24h,Capacitance_uF_0h,Capacitance_uF_24h,ESR_Ohm_0h,ESR_Ohm_24h,LeakageCurrent_uA_0h,LeakageCurrent_uA_24h
+Q001,MOSFET,LOT-001,0.12,0.13,0.16,0.17,2.76,2.78,29,29.2,,,,,,,,,,,,,,,,,,,,,,
+R001,RESISTOR,LOT-001,,,,,,,,,10008.700000000001,10017.1,5.01,5.01,5.0000000000000001E-4,5.0000000000000001E-4,2.5100000000000001E-3,2.5100000000000001E-3,,,,,,,,,,,,,,
+D001,DIODE,LOT-001,,,,,,,,,,,,,,,,,0.67300000000000004,0.67,9.91,10.039999999999999,1.9E-2,2.1999999999999999E-2,5.01,5.03,,,,,,
+C001,CAPACITOR,LOT-001,,,,,,,,,,,5.00,5.02,,,,,,,,,,,,,100.6,99.13,0.35199999999999998,0.36099999999999999,15.08,16.920000000000002

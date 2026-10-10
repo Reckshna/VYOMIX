@@ -13,6 +13,29 @@
     <link rel="stylesheet"
           href="style.css">
 
+<style>
+    .screening-info-box input, .screening-info-box select {
+        box-sizing: border-box;
+        background: rgba(255,255,255,.03);
+        color: inherit;
+        border: 1px solid var(--border, #2b3442);
+        border-radius: 8px;
+        padding: 9px 10px;
+        font: inherit;
+    }
+    .screening-info-box select option { background:#111820; color:#fff; }
+    .result-ok { color:#55d98b; }
+    .result-review { color:#f5c451; }
+    .result-bad { color:#ff6b6b; }
+    #screeningResultsTable table th, #screeningResultsTable table td { padding:12px; border-bottom:1px solid var(--border, #2b3442); }
+    #screeningResultsTable table th { text-align:left; }
+    .result-chip { display:inline-block; padding:5px 9px; border-radius:999px; font-size:11px; font-weight:700; }
+    .result-chip.ok { background:rgba(85,217,139,.12); color:#55d98b; }
+    .result-chip.review { background:rgba(245,196,81,.12); color:#f5c451; }
+    .result-chip.bad { background:rgba(255,107,107,.12); color:#ff6b6b; }
+    .result-details { margin-top:6px; font-size:11px; color:var(--muted,#8e9aaa); line-height:1.45; }
+</style>
+
 </head>
 
 
@@ -29,10 +52,6 @@
     <!-- BRAND -->
 
     <div class="sidebar-brand">
-
-        <div class="brand-symbol">
-            🚀
-        </div>
 
         <div>
             <h2>VYOMIX</h2>
@@ -320,6 +339,135 @@
 
 
         <!-- =================================================
+             MODE SELECTION
+        ================================================= -->
+
+        <section class="mode-selector">
+
+            <div class="section-header">
+
+                <div>
+
+                    <h3>
+                        What do you want to monitor?
+                    </h3>
+
+                    <p>
+                        Choose the screening mode before uploading data.
+                    </p>
+
+                </div>
+
+                <span>
+                    Monitoring Mode
+                </span>
+
+            </div>
+
+            <div class="mode-grid mode-grid-batch">
+
+                <button type="button" class="mode-card active" data-mode="single" aria-pressed="true">
+
+                    <div class="mode-card-head">
+
+                        <span class="mode-icon">◉</span>
+
+                        <span class="mode-badge">SINGLE COMPONENT</span>
+
+                    </div>
+
+                    <h4>Single Component</h4>
+
+                    <p>
+                        Monitor one electronic component such as a MOSFET,
+                        resistor, diode, or capacitor.
+                    </p>
+
+                </button>
+
+                <button type="button" class="mode-card" data-mode="circuit" aria-pressed="false">
+
+                    <div class="mode-card-head">
+
+                        <span class="mode-icon">▣</span>
+
+                        <span class="mode-badge">FULL CIRCUIT</span>
+
+                    </div>
+
+                    <h4>Full Circuit</h4>
+
+                    <p>
+                        Monitor multiple components within one circuit and assess
+                        overall circuit health.
+                    </p>
+
+                </button>
+
+                <button type="button" class="mode-card" data-mode="lot" aria-pressed="false">
+                    <div class="mode-card-head">
+                        <span class="mode-icon">▤</span>
+                        <span class="mode-badge">LOT / BATCH</span>
+                    </div>
+                    <h4>Lot / Batch</h4>
+                    <p>Screen many items of one component type independently and summarize this lot.</p>
+                </button>
+
+            </div>
+
+        </section>
+
+
+
+        <!-- =================================================
+             SCREENING INFORMATION
+        ================================================= -->
+
+        <section class="content-card">
+            <div class="section-header">
+                <div>
+                    <h3>Screening Information</h3>
+                    <p>Choose a component, circuit, or lot context before analysis.</p>
+                </div>
+                <span>Configuration</span>
+            </div>
+
+            <div class="screening-file-info configuration-grid">
+                <div class="screening-info-box">
+                    <span>Screening ID</span>
+                    <strong id="screeningIdDisplay">Auto-generated</strong>
+                </div>
+                <div class="screening-info-box" id="singleComponentFields">
+                    <label for="componentType">Component Type</label>
+                    <select id="componentType">
+                        <option value="mosfet">MOSFET</option>
+                        <option value="resistor">Resistor</option>
+                        <option value="diode">Diode</option>
+                        <option value="capacitor">Capacitor</option>
+                    </select>
+                    <label for="componentId">Component ID</label>
+                    <input id="componentId" type="text" placeholder="e.g. Q01" required>
+                </div>
+                <div class="screening-info-box" id="circuitFields" hidden>
+                    <label for="circuitId">Circuit ID</label>
+                    <input id="circuitId" type="text" value="CIR-001" placeholder="e.g. CIR-001">
+                </div>
+                <div class="screening-info-box">
+                    <label for="lotId">Lot / Batch ID</label>
+                    <input id="lotId" type="text" placeholder="e.g. LOT-001">
+                </div>
+                <div class="screening-info-box">
+                    <label for="screeningType">Screening Type</label>
+                    <select id="screeningType">
+                        <option value="Burn-In">Burn-In</option>
+                        <option value="ESS">ESS</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- =================================================
              UPLOAD CARD
         ================================================= -->
 
@@ -331,17 +479,12 @@
 
                 <div>
 
-                    <h3>
-
-                        Upload Screening Data
-
-                    </h3>
+                    <h3 id="uploadHeading">Upload Component Data</h3>
 
 
                     <p>
 
-                        Upload a CSV file containing
-                        burn-in measurements.
+                        Upload one component's measurement data as a CSV.
 
                     </p>
 
@@ -375,14 +518,14 @@
 
                 <h3>
 
-                    Upload Component Data
+                    Upload Single Component CSV
 
                 </h3>
 
 
                 <p>
 
-                    Drag &amp; drop your CSV file here
+                    Drag &amp; drop the component CSV file here
 
                 </p>
 
@@ -558,36 +701,47 @@
 
             </div>
 
-            <div id="validationSummary" class="screening-file-info" style="display: none;">
-                <div class="screening-info-box">
-                    <span>Screening ID</span>
-                    <strong id="validationScreeningId">Pending</strong>
+            <details id="validationDetailsPanel" class="validation-details-panel" hidden>
+                <summary>View validation details</summary>
+                <div id="validationSummary" class="screening-file-info validation-summary-grid" style="display: none;">
+                    <div class="screening-info-box">
+                        <span>Screening ID</span>
+                        <strong id="validationScreeningId">Pending</strong>
+                    </div>
+                    <div class="screening-info-box">
+                        <span>Required Columns</span>
+                        <strong id="validationColumns">—</strong>
+                    </div>
+                    <div class="screening-info-box">
+                        <span>Missing Values</span>
+                        <strong id="validationMissing">0</strong>
+                    </div>
+                    <div class="screening-info-box">
+                        <span>Invalid Values</span>
+                        <strong id="validationInvalid">0</strong>
+                    </div>
+                    <div class="screening-info-box">
+                        <span>Duplicate IDs</span>
+                        <strong id="validationDuplicates">0</strong>
+                    </div>
+                    <div class="screening-info-box">
+                        <span>Lot / Batch</span>
+                        <strong id="validationLot">Not detected</strong>
+                    </div>
+                    <div class="screening-info-box">
+                        <span>Component Types</span>
+                        <strong id="validationTypes">—</strong>
+                    </div>
+                    <div class="screening-info-box">
+                        <span>Unsupported Components</span>
+                        <strong id="validationUnsupported">0</strong>
+                    </div>
+                    <div class="screening-info-box">
+                        <span>Data Format</span>
+                        <strong id="validationFormat">CSV</strong>
+                    </div>
                 </div>
-                <div class="screening-info-box">
-                    <span>Required Columns</span>
-                    <strong id="validationColumns">—</strong>
-                </div>
-                <div class="screening-info-box">
-                    <span>Missing Values</span>
-                    <strong id="validationMissing">0</strong>
-                </div>
-                <div class="screening-info-box">
-                    <span>Invalid Values</span>
-                    <strong id="validationInvalid">0</strong>
-                </div>
-                <div class="screening-info-box">
-                    <span>Duplicate IDs</span>
-                    <strong id="validationDuplicates">0</strong>
-                </div>
-                <div class="screening-info-box">
-                    <span>Lot / Batch</span>
-                    <strong id="validationLot">Not detected</strong>
-                </div>
-                <div class="screening-info-box">
-                    <span>Data Format</span>
-                    <strong id="validationFormat">CSV</strong>
-                </div>
-            </div>
+            </details>
 
 
             <!-- MESSAGE -->
@@ -621,7 +775,7 @@
              SCREENING PIPELINE
         ================================================= -->
 
-        <section class="content-card">
+        <section class="content-card" id="screeningPipelineSection" hidden>
 
 
             <div class="section-header">
@@ -848,7 +1002,7 @@
              RESULTS
         ================================================= -->
 
-        <section class="content-card">
+        <section class="content-card" id="screeningResultsSection" hidden>
 
 
             <div class="section-header">
@@ -1073,7 +1227,7 @@
              EXPLANATION
         ================================================= -->
 
-        <section class="content-card">
+        <section class="content-card" id="screeningExplanationSection" hidden>
 
 
             <div class="section-header">
@@ -1208,10 +1362,6 @@ const fileInput =
 
 const dropArea =
     document.getElementById(
-                    <div id="finalDecisionSummary" style="display: none;">
-                        <span>Final Decision:</span>
-                        <strong id="finalDecision">Pending</strong>
-                    </div>
         "dropArea"
     );
 
@@ -1281,6 +1431,7 @@ const validationStatus =
         "validationStatus"
     );
 
+const validationDetailsPanel = document.getElementById("validationDetailsPanel");
 const validationSummary = document.getElementById("validationSummary");
 const validationScreeningId = document.getElementById("validationScreeningId");
 const validationColumns = document.getElementById("validationColumns");
@@ -1288,6 +1439,8 @@ const validationMissing = document.getElementById("validationMissing");
 const validationInvalid = document.getElementById("validationInvalid");
 const validationDuplicates = document.getElementById("validationDuplicates");
 const validationLot = document.getElementById("validationLot");
+const validationTypes = document.getElementById("validationTypes");
+const validationUnsupported = document.getElementById("validationUnsupported");
 const validationFormat = document.getElementById("validationFormat");
 
 
@@ -1296,9 +1449,39 @@ const uploadStatus =
         "uploadStatus"
     );
 
+const screeningPipelineSection = document.getElementById("screeningPipelineSection");
+const screeningResultsSection = document.getElementById("screeningResultsSection");
+const screeningExplanationSection = document.getElementById("screeningExplanationSection");
+
 let selectedFile = null;
 let validationDetails = null;
 let screeningId = null;
+let screeningMode = "single";
+let selectedCsvText = "";
+const SCREENING_COLUMN_ALIASES = {
+    VGSth_V_0h: ["VGS_th_V_0h"],
+    VGSth_V_24h: ["VGS_th_V_24h"],
+    RDSon_mOhm_0h: ["RDS_on_mOhm_0h"],
+    RDSon_mOhm_24h: ["RDS_on_mOhm_24h"],
+    Voltage_V_0h: ["Voltage_V_Resistor_0h", "Voltage_V_Capacitor_0h"],
+    Voltage_V_24h: ["Voltage_V_Resistor_24h", "Voltage_V_Capacitor_24h"],
+    ForwardVoltage_V_0h: ["Forward_Voltage_V_0h"],
+    ForwardVoltage_V_24h: ["Forward_Voltage_V_24h"],
+    ForwardCurrent_mA_0h: ["Forward_Current_A_0h"],
+    ForwardCurrent_mA_24h: ["Forward_Current_A_24h"],
+    ReverseLeakage_uA_0h: ["Reverse_Leakage_Current_uA_0h"],
+    ReverseLeakage_uA_24h: ["Reverse_Leakage_Current_uA_24h"],
+    ReverseVoltage_V_0h: ["Reverse_Voltage_V_0h"],
+    ReverseVoltage_V_24h: ["Reverse_Voltage_V_24h"],
+    LeakageCurrent_uA_0h: ["Leakage_Current_mA_0h"],
+    LeakageCurrent_uA_24h: ["Leakage_Current_mA_24h"]
+};
+const SCREENING_ALIAS_MULTIPLIERS = {
+    forward_current_a_0h: 1000,
+    forward_current_a_24h: 1000,
+    leakage_current_ma_0h: 1000,
+    leakage_current_ma_24h: 1000
+};
 
 
 
@@ -1503,1003 +1686,792 @@ function countComponents(csvText) {
 
 function inspectCSV(csvText) {
     const lines = csvText.trim().split(/\r?\n/).filter(Boolean);
-    const headers = (lines[0] || "").split(",").map(value => value.trim());
-    const required = [
-        "part_id",
-        "IGSS_uA_0h", "IGSS_uA_24h",
-        "IDSS_uA_0h", "IDSS_uA_24h",
-        "VGSth_V_0h", "VGSth_V_24h",
-        "RDSon_mOhm_0h", "RDSon_mOhm_24h"
-    ];
-    const detected = required.filter(column => headers.includes(column));
-    const missingColumns = required.filter(column => !headers.includes(column));
-    const idIndex = headers.indexOf("part_id");
-    const numericIndexes = required.slice(1).map(column => headers.indexOf(column));
-    const ids = [];
-    let missingValues = 0;
-    let invalidValues = 0;
-
-    lines.slice(1).forEach(line => {
-        const values = line.split(",").map(value => value.trim());
-        if (idIndex === -1 || !values[idIndex]) {
-            missingValues++;
-        } else {
-            ids.push(values[idIndex]);
-        }
-        numericIndexes.forEach(index => {
-            if (index === -1 || !values[index]) {
-                missingValues++;
-            } else if (!Number.isFinite(Number(values[index]))) {
-                invalidValues++;
-            }
-        });
-    });
-
-    const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
-    const lotColumn = headers.find(column => /lot|batch/i.test(column));
-    const uniqueLotValues = lotColumn
-        ? [...new Set(lines.slice(1).map(line => line.split(",")[headers.indexOf(lotColumn)]).filter(Boolean))]
-        : [];
-
-    return {
-        rowCount: Math.max(lines.length - 1, 0),
-        detected,
-        missingColumns,
-        missingValues,
-        invalidValues,
-        duplicateIds: [...new Set(duplicateIds)],
-        lotColumn,
-        lotValues: uniqueLotValues
-    };
-}
-
-function renderValidation(details, screeningId) {
-    validationDetails = details;
-    validationSummary.style.display = "grid";
-    validationScreeningId.textContent = screeningId;
-    validationColumns.textContent = `${details.detected.length}/${details.detected.length + details.missingColumns.length} detected`;
-    validationMissing.textContent = details.missingValues;
-    validationInvalid.textContent = details.invalidValues;
-    validationDuplicates.textContent = details.duplicateIds.length;
-    validationLot.textContent = details.lotColumn
-        ? `${details.lotColumn} (${details.lotValues.length} value${details.lotValues.length === 1 ? "" : "s"})`
-        : "Not detected";
-    validationFormat.textContent = details.missingColumns.length ? "CSV / incomplete" : "CSV / valid";
-}
-
-
-async function createModuleBFile(file) {
-
-    const text = await file.text();
-    const lines = text.trim().split(/\r?\n/);
-
-    if (lines.length < 2) {
-        throw new Error("CSV contains no component rows.");
-    }
-
-    const parseLine = function (line) {
+    const parseLine = (line) => {
         const values = [];
         let value = "";
         let quoted = false;
-
-        for (let index = 0; index < line.length; index++) {
-            const character = line[index];
-
-            if (character === '"') {
-                if (quoted && line[index + 1] === '"') {
-                    value += '"';
-                    index++;
-                } else {
-                    quoted = !quoted;
-                }
-            } else if (character === "," && !quoted) {
-                values.push(value.trim());
-                value = "";
-            } else {
-                value += character;
-            }
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') {
+                if (quoted && line[i + 1] === '"') { value += '"'; i++; }
+                else quoted = !quoted;
+            } else if (ch === ',' && !quoted) {
+                values.push(value.trim()); value = "";
+            } else value += ch;
         }
-
         values.push(value.trim());
         return values;
     };
 
-    const headers = parseLine(lines[0]).map(function (header) {
-        return header.replace(/^\uFEFF/, "").trim();
+    const headers = parseLine(lines[0] || "").map(v => v.replace(/^\uFEFF/, "").trim());
+    const findHeaderIndex = names => names
+        .map(name => headers.findIndex(header => header.toLowerCase() === name.toLowerCase()))
+        .find(index => index !== -1) ?? -1;
+    const indexOfAny = names => findHeaderIndex(names);
+    const idIndex = indexOfAny(["component_id", "part_id", "id"]);
+    const typeIndex = indexOfAny(["component_type", "type", "component"]);
+    const lotIndex = indexOfAny(["lot_id", "lot", "batch_id", "batch"]);
+
+    const schemas = {
+        MOSFET: ["IGSS_uA_0h","IGSS_uA_24h","IDSS_uA_0h","IDSS_uA_24h","VGSth_V_0h","VGSth_V_24h","RDSon_mOhm_0h","RDSon_mOhm_24h"],
+        RESISTOR: ["Resistance_Ohm_0h","Resistance_Ohm_24h","Voltage_V_0h","Voltage_V_24h","Current_A_0h","Current_A_24h","Power_W_0h","Power_W_24h"],
+        DIODE: ["ForwardVoltage_V_0h","ForwardVoltage_V_24h","ForwardCurrent_mA_0h","ForwardCurrent_mA_24h","ReverseLeakage_uA_0h","ReverseLeakage_uA_24h","ReverseVoltage_V_0h","ReverseVoltage_V_24h"],
+        CAPACITOR: ["Capacitance_uF_0h","Capacitance_uF_24h","ESR_Ohm_0h","ESR_Ohm_24h","LeakageCurrent_uA_0h","LeakageCurrent_uA_24h","Voltage_V_0h","Voltage_V_24h"]
+    };
+    const aliases = { RESISTOR: "RESISTOR", RESISTORS: "RESISTOR", DIODE: "DIODE", DIODES: "DIODE", CAPACITOR: "CAPACITOR", CAPACITORS: "CAPACITOR", MOSFET: "MOSFET", MOSFETS: "MOSFET" };
+    const rows = lines.slice(1).map(parseLine);
+    const missingColumns = [];
+    const selectedType = document.getElementById("componentType").value.toUpperCase();
+    const requiredTypes = screeningMode === "single" || screeningMode === "lot"
+        ? [selectedType]
+        : [...new Set(rows.map(values => {
+            const rawType = (typeIndex >= 0 ? values[typeIndex] : "").trim().toUpperCase();
+            return aliases[rawType] || rawType;
+        }).filter(Boolean))];
+
+    if (screeningMode === "circuit") {
+        if (idIndex === -1) missingColumns.push("component_id/part_id/id");
+        if (typeIndex === -1) missingColumns.push("component_type/type");
+        if (!document.getElementById("circuitId").value.trim()) {
+            missingColumns.push("Circuit ID");
+        }
+    } else if (screeningMode === "lot") {
+        if (idIndex === -1) missingColumns.push("component_id/part_id/id");
+        if (!document.getElementById("lotId").value.trim() &&
+            (lotIndex === -1 || rows.some(row => !(row[lotIndex] || "").trim()))) {
+            missingColumns.push("Lot_ID or Lot / Batch ID");
+        }
+    } else if (!document.getElementById("componentId").value.trim()) {
+        missingColumns.push("Component ID");
+    }
+
+    const ids = [];
+    let missingValues = 0;
+    let invalidValues = 0;
+    const unsupportedTypes = [];
+
+    if (screeningMode === "single" && rows.length !== 1) {
+        missingValues += Math.abs(1 - rows.length);
+    }
+
+    rows.forEach(values => {
+        const id = idIndex >= 0 ? (values[idIndex] || "").trim() : "";
+        const rawType = screeningMode === "single" || screeningMode === "lot"
+            ? selectedType
+            : (typeIndex >= 0 ? (values[typeIndex] || "").trim().toUpperCase() : "");
+        const type = aliases[rawType] || rawType;
+        if (screeningMode === "lot" && typeIndex !== -1) {
+            const rowType = aliases[(values[typeIndex] || "").trim().toUpperCase()] ||
+                (values[typeIndex] || "").trim().toUpperCase();
+            if (rowType && rowType !== selectedType) unsupportedTypes.push(`${rowType} (selected lot type is ${selectedType})`);
+        }
+        if (screeningMode === "circuit" || screeningMode === "lot") {
+            if (!id) missingValues++; else ids.push(id);
+        }
+        if (!type) {
+            missingValues++;
+            return;
+        }
+        const schema = schemas[type];
+        if (!schema) { unsupportedTypes.push(rawType || "blank"); return; }
+        schema.forEach(column => {
+            const candidateIndexes = [column, ...(SCREENING_COLUMN_ALIASES[column] || [])]
+                .map(name => findHeaderIndex([name]))
+                .filter(index => index !== -1);
+            const idx = candidateIndexes.find(index => (values[index] || "").trim()) ??
+                candidateIndexes[0] ?? -1;
+            if (idx === -1 || !(values[idx] || "").trim()) missingValues++;
+            else if (!Number.isFinite(Number(values[idx]))) invalidValues++;
+        });
     });
-    const requiredColumns = [
-        "part_id",
-        "IGSS_uA_0h", "IGSS_uA_24h",
-        "IDSS_uA_0h", "IDSS_uA_24h",
-        "VGSth_V_0h", "VGSth_V_24h",
-        "RDSon_mOhm_0h", "RDSon_mOhm_24h"
-    ];
-    const indexes = requiredColumns.map(function (column) {
-        return headers.indexOf(column);
-    });
 
-    if (indexes.some(index => index === -1)) {
-        throw new Error(
-            "Screening needs the Module B 0h and 24h columns in the CSV."
-        );
-    }
-
-    const output = [requiredColumns.join(",")];
-
-    for (let lineIndex = 1; lineIndex < lines.length; lineIndex++) {
-        if (!lines[lineIndex].trim()) {
-            continue;
-        }
-
-        const values = parseLine(lines[lineIndex]);
-        output.push(indexes.map(function (columnIndex) {
-            const value = values[columnIndex] || "";
-            return /[,\"]/.test(value)
-                ? '"' + value.replace(/"/g, '""') + '"'
-                : value;
-        }).join(","));
-    }
-
-    return new File(
-        [output.join("\n")],
-        "module-b-input.csv",
-        { type: "text/csv" }
+    const duplicateIds = screeningMode === "circuit" || screeningMode === "lot"
+        ? [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))]
+        : [];
+    const measurementColumns = [...new Set(requiredTypes.flatMap(type => schemas[type] || []))];
+    const requiredColumns = measurementColumns.length + (screeningMode === "circuit" ? 2 : screeningMode === "lot" ? 1 : 0);
+    const missingMeasurementColumns = measurementColumns.filter(
+        column => findHeaderIndex([column, ...(SCREENING_COLUMN_ALIASES[column] || [])]) === -1
     );
+    missingColumns.push(...missingMeasurementColumns.filter(column => !missingColumns.includes(column)));
+    const missingRequiredColumnCount = missingMeasurementColumns.length +
+        (screeningMode === "circuit"
+            ? Number(idIndex === -1) + Number(typeIndex === -1)
+            : screeningMode === "lot" ? Number(idIndex === -1) : 0);
+    const requiredColumnsFound = requiredColumns - missingRequiredColumnCount;
+    const lotValues = lotIndex !== -1 ? [...new Set(rows.map(r => (r[lotIndex] || "").trim()).filter(Boolean))] : [];
+
+    return {
+        rowCount: rows.length,
+        headers,
+        rows,
+        idIndex,
+        typeIndex,
+        lotIndex,
+        requiredColumns,
+        requiredColumnsFound,
+        componentTypes: requiredTypes,
+        missingColumns,
+        missingValues,
+        invalidValues,
+        duplicateIds,
+        lotColumn: lotIndex !== -1 ? "lot_id" : null,
+        lotValues,
+        unsupportedTypes
+    };
 }
-
-
-
-/* =====================================================
-   VALIDATE FILE
-===================================================== */
-
-function validateCSV(file) {
-
-
-    if (!file) {
-
-        return false;
-
-    }
-
-
-    if (
-        !file.name
-            .toLowerCase()
-            .endsWith(".csv")
-    ) {
-
-
-        showMessage(
-            "Please upload a CSV file.",
-            "error"
-        );
-
-
-        return false;
-
-    }
-
-
-
-    if (file.size === 0) {
-
-
-        showMessage(
-            "The selected file is empty.",
-            "error"
-        );
-
-
-        return false;
-
-    }
-
-
-
-    return true;
-
-}
-
-
-
-/* =====================================================
-   RESET PROCESS STEPS
-===================================================== */
-
-function resetProcessSteps() {
-
-
-    const steps = [
-
-        "stepValidation",
-
-        "stepModuleA",
-
-        "stepModuleB",
-
-        "stepFinal"
-
-    ];
-
-
-    steps.forEach(
-        function(stepId) {
-
-
-            const step =
-                document.getElementById(
-                    stepId
-                );
-
-
-            if (!step) {
-                return;
-            }
-
-
-            step.classList.remove(
-                "active",
-                "completed"
-            );
-
-
-            const state =
-                step.querySelector(
-                    ".process-state"
-                );
-
-
-            if (state) {
-
-                state.textContent =
-                    "○";
-
-            }
-
-        }
-    );
-
-}
-
-
-
-/* =====================================================
-   UPDATE STEP
-===================================================== */
-
-function updateStep(
-    id,
-    state
-) {
-
-
-    const step =
-        document.getElementById(
-            id
-        );
-
-
-    if (!step) {
-        return;
-    }
-
-
-    const stateElement =
-        step.querySelector(
-            ".process-state"
-        );
-
-
-    if (state === "active") {
-
-
-        step.classList.remove(
-            "completed"
-        );
-
-
-        step.classList.add(
-            "active"
-        );
-
-
-        if (stateElement) {
-
-            stateElement.textContent =
-                "⟳";
-
-        }
-
-    }
-
-
-
-    if (state === "completed") {
-
-
-        step.classList.remove(
-            "active"
-        );
-
-
-        step.classList.add(
-            "completed"
-        );
-
-
-        if (stateElement) {
-
-            stateElement.textContent =
-                "✓";
-
-        }
-
-    }
-
-
-
-    if (state === "waiting") {
-
-
-        step.classList.remove(
-            "active",
-            "completed"
-        );
-
-
-        if (stateElement) {
-
-            stateElement.textContent =
-                "○";
-
-        }
-
-    }
-
-}
-
-
-
-/* =====================================================
-   HANDLE FILE
-===================================================== */
-
-function handleFile(file) {
-
-
-    if (!validateCSV(file)) {
-
-        return;
-
-    }
-
-
-
-    selectedFile =
-        file;
-
-
-
-    selectedFileName.textContent =
-        file.name;
-
-
-    selectedFileSize.textContent =
-        formatFileSize(
-            file.size
-        );
-
-
-
-    infoFileName.textContent =
-        file.name;
-
-
-    infoFileSize.textContent =
-        formatFileSize(
-            file.size
-        );
-
-
-
-    selectedFileBox.style.display =
-        "flex";
-
-
-    screeningFileInfo.style.display =
-        "grid";
-
-
-
-    uploadStatus.textContent =
-        "Loaded";
-
-
-
-    const reader =
-        new FileReader();
-
-
-
-    reader.onload =
-        function(event) {
-
-
-            const csvText =
-                event.target.result;
-
-            const details = inspectCSV(csvText);
-            screeningId = `SCR-${Date.now()}`;
-            renderValidation(details, screeningId);
-
-
-            const count =
-                countComponents(
-                    csvText
-                );
-
-
-
-            componentCount.textContent =
-                count;
-
-
-
-            const isValid = count > 0 &&
-                details.missingColumns.length === 0 &&
-                details.missingValues === 0 &&
-                details.invalidValues === 0 &&
-                details.duplicateIds.length === 0;
-
-            if (isValid) {
-
-
-                validationStatus.textContent =
-                    "Valid";
-
-
-                showMessage(
-                    `Validation successful. ${count} components are ready for Module A and Module B analysis.`,
-                    "success"
-                );
-
-
-                startScreening.disabled =
-                    false;
-
-
-            }
-
-            else {
-
-
-                validationStatus.textContent =
-                    "Invalid";
-
-
-                showMessage(
-                    `Validation invalid. Correct missing columns (${details.missingColumns.join(", ") || "none"}), missing values (${details.missingValues}), invalid values (${details.invalidValues}), and duplicate component IDs (${details.duplicateIds.length}).`,
-                    "error"
-                );
-
-
-                startScreening.disabled =
-                    true;
-
-            }
-
-
-        };
-
-
-
-    reader.onerror =
-        function() {
-
-
-            validationStatus.textContent =
-                "Error";
-
-
-            showMessage(
-                "Unable to read the CSV file.",
-                "error"
-            );
-
-
-            startScreening.disabled =
-                true;
-
-        };
-
-
-
-    reader.readAsText(file);
-
-}
-
-
-
-/* =====================================================
-   FILE INPUT
-===================================================== */
-
-if (fileInput) {
-
-
-    fileInput.addEventListener(
-        "change",
-        function() {
-
-
-            if (
-                this.files &&
-                this.files.length > 0
-            ) {
-
-
-                handleFile(
-                    this.files[0]
-                );
-
-            }
-
-        }
-    );
-
-}
-
-
-
-/* =====================================================
-   DRAG OVER
-===================================================== */
-
-if (dropArea) {
-
-
-    dropArea.addEventListener(
-        "dragover",
-        function(event) {
-
-
-            event.preventDefault();
-
-
-            dropArea.classList.add(
-                "drag-over"
-            );
-
-
-        }
-    );
-
-}
-
-
-
-/* =====================================================
-   DRAG LEAVE
-===================================================== */
-
-if (dropArea) {
-
-
-    dropArea.addEventListener(
-        "dragleave",
-        function() {
-
-
-            dropArea.classList.remove(
-                "drag-over"
-            );
-
-
-        }
-    );
-
-}
-
-
-
-/* =====================================================
-   DROP
-===================================================== */
-
-if (dropArea) {
-
-
-    dropArea.addEventListener(
-        "drop",
-        function(event) {
-
-
-            event.preventDefault();
-
-
-            dropArea.classList.remove(
-                "drag-over"
-            );
-
-
-            const files =
-                event.dataTransfer.files;
-
-
-
-            if (
-                files &&
-                files.length > 0
-            ) {
-
-
-                handleFile(
-                    files[0]
-                );
-
-            }
-
-
-        }
-    );
-
-}
-
-
-
-/* =====================================================
-   REMOVE FILE
-===================================================== */
-
-if (removeFile) {
-
-
-    removeFile.addEventListener(
-        "click",
-        function() {
-
-
-            selectedFile =
-                null;
-
-
-            fileInput.value =
-                "";
-
-
-            selectedFileBox.style.display =
-                "none";
-
-
-            screeningFileInfo.style.display =
-                "none";
-
-
-            componentCount.textContent =
-                "0";
-
-
-            validationStatus.textContent =
-                "Waiting";
-
-
-            uploadStatus.textContent =
-                "Ready";
-
-
-            startScreening.disabled =
-                true;
-
-
-            showMessage(
-                ""
-            );
-
-
-            resetProcessSteps();
-
-
-        }
-    );
-
-}
-
-
-
-/* =====================================================
-   WAIT
-===================================================== */
 
 function wait(milliseconds) {
-
-
-    return new Promise(
-        function(resolve) {
-
-            setTimeout(
-                resolve,
-                milliseconds
-            );
-
-        }
-    );
-
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
+function resetProcessSteps() {
+    ["stepValidation", "stepModuleA", "stepModuleB", "stepFinal"].forEach(stepId => {
+        const step = document.getElementById(stepId);
+        if (!step) {
+            throw new Error(`Screening pipeline step "${stepId}" is missing.`);
+        }
+        step.classList.remove("is-active", "is-completed");
+        step.querySelector(".process-state").textContent = "○";
+    });
+}
 
+function updateStep(stepId, state) {
+    const step = document.getElementById(stepId);
+    if (!step) {
+        throw new Error(`Screening pipeline step "${stepId}" is missing.`);
+    }
+
+    step.classList.toggle("is-active", state === "active");
+    step.classList.toggle("is-completed", state === "completed");
+    step.querySelector(".process-state").textContent =
+        state === "completed" ? "✓" : state === "active" ? "◌" : "○";
+}
+
+function normalizeFinalStatus(result) {
+    const value = String(
+        typeof result === "string"
+            ? result
+            : result?.final_status || result?.status || ""
+    ).toLowerCase();
+
+    if (value.includes("reject") || value.includes("fail")) {
+        return FINAL_STATUS.rejected;
+    }
+
+    if (value.includes("review") || value.includes("risk")) {
+        return FINAL_STATUS.review;
+    }
+
+    if (value.includes("accept") || value.includes("pass")) {
+        return FINAL_STATUS.accepted;
+    }
+
+    throw new Error(`Screening returned an unknown final status: "${value || "empty"}".`);
+}
+
+function appendResultCell(row, value) {
+    const cell = document.createElement("td");
+    cell.textContent = value == null || value === "" ? "—" : String(value);
+    row.appendChild(cell);
+    return cell;
+}
+
+function renderBackendResults(data) {
+    if (!Array.isArray(data.results)) {
+        throw new Error("Screening response did not include component results.");
+    }
+
+    const results = data.results.map(item => ({
+        ...item,
+        module_a: item.module_a || {},
+        module_b: item.module_b || {},
+        status: normalizeFinalStatus(item)
+    }));
+    const resultsBody = document.getElementById("resultsBody");
+    const resultsTable = document.getElementById("screeningResultsTable");
+    const resultsEmpty = document.getElementById("screeningEmpty");
+    const explanationEmpty = document.getElementById("screeningExplanationEmpty");
+    const explanation = document.getElementById("screeningExplanation");
+    resultsBody.replaceChildren();
+
+    results.forEach(result => {
+        const row = document.createElement("tr");
+        const moduleB = result.module_b;
+        const measurements = moduleB.measurements || {};
+        const predictions = moduleB.predictions || {};
+        const predicted = predictions.Primary_Value_168h ?? measurements.predicted_168h ?? predictions.RDSon_mOhm_168h;
+
+        appendResultCell(row, result.component_id);
+        appendResultCell(row, result.module_a.status);
+        appendResultCell(row, predicted);
+        appendResultCell(
+            row,
+            measurements.drift_percentage == null
+                ? measurements.drift
+                : `${measurements.drift_percentage}%`
+        );
+
+        const statusCell = appendResultCell(row, result.status);
+        statusCell.textContent = "";
+        const statusBadge = document.createElement("span");
+        statusBadge.className = `status-badge ${
+            result.status === FINAL_STATUS.accepted
+                ? "accepted"
+                : result.status === FINAL_STATUS.rejected
+                    ? "rejected"
+                    : "review"
+        }`;
+        statusBadge.textContent = result.status;
+        statusCell.appendChild(statusBadge);
+
+        appendResultCell(row, result.reason);
+        resultsBody.appendChild(row);
+    });
+
+    resultsEmpty.style.display = results.length ? "none" : "flex";
+    resultsTable.style.display = results.length ? "block" : "none";
+    document.getElementById("totalScreened").textContent = results.length;
+    document.getElementById("passedCount").textContent =
+        results.filter(item => item.status === FINAL_STATUS.accepted).length;
+    document.getElementById("monitorCount").textContent =
+        results.filter(item => item.status === FINAL_STATUS.review).length;
+    document.getElementById("rejectedCount").textContent =
+        results.filter(item => item.status === FINAL_STATUS.rejected).length;
+
+    explanation.replaceChildren();
+    results.forEach(result => {
+        const card = document.createElement("div");
+        card.className = "explanation-box";
+
+        const title = document.createElement("div");
+        title.className = "explanation-title";
+        title.textContent = `${result.component_id} · ${result.component_type || "Component"}`;
+        card.appendChild(title);
+
+        [
+            result.module_a.explanation,
+            result.module_b.explanation,
+            result.reason
+        ].filter(Boolean).forEach(text => {
+            const paragraph = document.createElement("p");
+            paragraph.textContent = text;
+            card.appendChild(paragraph);
+        });
+
+        explanation.appendChild(card);
+    });
+    explanationEmpty.style.display = results.length ? "none" : "flex";
+    explanation.style.display = results.length ? "grid" : "none";
+
+    return results;
+}
+
+function renderValidation(details, screeningId) {
+    validationDetails = details;
+    validationDetailsPanel.hidden = false;
+    validationDetailsPanel.open = false;
+    validationSummary.style.display = "grid";
+    validationScreeningId.textContent = screeningId;
+    validationColumns.textContent =
+        `${details.requiredColumnsFound}/${details.requiredColumns} required columns`;
+    validationMissing.textContent = details.missingValues;
+    validationInvalid.textContent = details.invalidValues;
+    validationDuplicates.textContent = details.duplicateIds.length;
+    validationLot.textContent = details.lotColumn
+        ? `lot_id (${details.lotValues.length} value${details.lotValues.length === 1 ? "" : "s"})`
+        : document.getElementById("lotId").value.trim() || "Not provided";
+    validationTypes.textContent = details.componentTypes
+        .map(type => type.charAt(0) + type.slice(1).toLowerCase())
+        .join(", ") || "—";
+    validationUnsupported.textContent = [...new Set(details.unsupportedTypes)].join(", ") || "0";
+    validationFormat.textContent = (details.missingColumns.length || details.missingValues || details.invalidValues || details.duplicateIds.length || details.unsupportedTypes.length)
+        ? "CSV / incomplete"
+        : "CSV / valid";
+}
+
+function resetAnalysisView() {
+    screeningPipelineSection.hidden = true;
+    screeningResultsSection.hidden = true;
+    screeningExplanationSection.hidden = true;
+    resultStatus.textContent = "Awaiting Analysis";
+    resetProcessSteps();
+}
+
+function setScreeningMode(mode) {
+    if (mode !== screeningMode) {
+        resetAnalysisView();
+    }
+    screeningMode = mode;
+    document.querySelectorAll(".mode-card").forEach(card => {
+        const selected = card.dataset.mode === mode;
+        card.classList.toggle("active", selected);
+        card.setAttribute("aria-pressed", String(selected));
+    });
+
+    const singleFields = document.getElementById("singleComponentFields");
+    const circuitFields = document.getElementById("circuitFields");
+    const uploadHeading = document.getElementById("uploadHeading");
+    const uploadDescription = document.querySelector("#uploadHeading + p");
+    const dropHeading = dropArea.querySelector("h3");
+    const dropDescription = dropArea.querySelector("p");
+    const startLabel = mode === "single"
+        ? "START MONITORING →"
+        : mode === "lot" ? "START LOT / BATCH SCREENING →" : "START CIRCUIT MONITORING →";
+
+    singleFields.hidden = mode !== "single" && mode !== "lot";
+    circuitFields.hidden = mode !== "circuit";
+    document.querySelector('label[for="componentId"]').hidden = mode !== "single";
+    document.getElementById("componentId").hidden = mode !== "single";
+    document.getElementById("componentId").required = mode === "single";
+    document.getElementById("circuitId").required = mode === "circuit";
+    document.getElementById("lotId").required = false;
+    uploadHeading.textContent = mode === "single"
+        ? "Upload Component Data"
+        : mode === "lot" ? `Upload ${document.getElementById("componentType").selectedOptions[0].text} Lot Data` : "Upload Circuit Data";
+    uploadDescription.textContent = mode === "single"
+        ? "Upload one component's measurement data as a CSV."
+        : mode === "lot"
+            ? "Upload a same-type batch CSV. Each item is screened individually; Lot_ID is identifier metadata only."
+            : "Upload one CSV containing the circuit's component measurements.";
+    dropHeading.textContent = mode === "single"
+        ? "Upload Single Component CSV"
+        : mode === "lot" ? "Upload Lot / Batch CSV" : "Upload Circuit CSV";
+    dropDescription.textContent = mode === "single"
+        ? "Drag & drop the component CSV file here"
+        : mode === "lot"
+            ? "Drag & drop the same-type component batch CSV here"
+            : "Drag & drop the circuit CSV file here";
+    startScreening.textContent = startLabel;
+    screeningPipelineSection.querySelector("#stepModuleA .process-content h3").textContent =
+        mode === "single" ? "Module A" : "Component Analysis";
+    screeningPipelineSection.querySelector("#stepModuleB .process-content h3").textContent =
+        mode === "single" ? "Module B" : "Drift Prediction";
+    screeningPipelineSection.querySelector("#stepFinal .process-content h3").textContent =
+        mode === "single" ? "Final Classification" : mode === "lot" ? "Lot Summary" : "Circuit Classification";
+
+    if (selectedCsvText) {
+        validateUploadedCSV(selectedCsvText);
+    }
+}
+
+document.querySelectorAll(".mode-card").forEach(card => {
+    card.addEventListener("click", () => setScreeningMode(card.dataset.mode));
+});
+
+document.getElementById("componentType").addEventListener("change", () => {
+    resetAnalysisView();
+    if (selectedCsvText && (screeningMode === "single" || screeningMode === "lot")) {
+        validateUploadedCSV(selectedCsvText);
+    }
+});
+
+document.getElementById("componentId").addEventListener("input", () => {
+    resetAnalysisView();
+    if (selectedCsvText && screeningMode === "single") {
+        validateUploadedCSV(selectedCsvText);
+    }
+});
+
+document.getElementById("circuitId").addEventListener("input", () => {
+    resetAnalysisView();
+    if (selectedCsvText && screeningMode === "circuit") {
+        validateUploadedCSV(selectedCsvText);
+    }
+});
+
+document.getElementById("lotId").addEventListener("input", () => {
+    resetAnalysisView();
+    if (selectedCsvText) {
+        validateUploadedCSV(selectedCsvText);
+    }
+});
+
+document.getElementById("screeningType").addEventListener("change", resetAnalysisView);
+
+setScreeningMode(screeningMode);
+
+function validateUploadedCSV(csvText) {
+    const details = inspectCSV(csvText);
+    renderValidation(details, screeningId);
+
+    const valid = details.rowCount > 0 &&
+        !details.missingColumns.length &&
+        details.missingValues === 0 &&
+        details.invalidValues === 0 &&
+        details.duplicateIds.length === 0 &&
+        details.unsupportedTypes.length === 0;
+
+    if (componentCount) componentCount.textContent = details.rowCount;
+    if (validationStatus) validationStatus.textContent = valid ? "Valid" : "Invalid";
+    if (uploadStatus) uploadStatus.textContent = valid ? "Ready" : "Needs attention";
+    startScreening.disabled = !valid;
+
+    if (valid) {
+        showMessage(
+            screeningMode === "single"
+                ? `${details.componentTypes[0]} CSV is valid. One component is ready for monitoring.`
+                : screeningMode === "lot"
+                    ? `${details.rowCount} ${details.componentTypes[0]} items are ready for independent batch screening.`
+                    : `Circuit CSV is valid. ${details.rowCount} components are ready for analysis.`,
+            "success"
+        );
+        return;
+    }
+
+    const problems = [];
+    if (details.missingColumns.length) problems.push(`missing columns or required information: ${details.missingColumns.join(", ")}`);
+    if (details.missingValues) problems.push(`missing values: ${details.missingValues}`);
+    if (details.invalidValues) problems.push(`invalid values: ${details.invalidValues}`);
+    if (details.duplicateIds.length) problems.push(`duplicate IDs: ${details.duplicateIds.join(", ")}`);
+    if (details.unsupportedTypes.length) problems.push(`unsupported types: ${[...new Set(details.unsupportedTypes)].join(", ")}`);
+    showMessage(`Validation invalid. ${problems.join("; ")}.`, "error");
+}
+
+function serializeCSVValue(value) {
+    const text = String(value ?? "");
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function prepareAnalysisCSV(details) {
+    const headers = [...details.headers];
+    const rows = details.rows.map(row => [...row]);
+    Object.entries(SCREENING_COLUMN_ALIASES).forEach(([canonical, aliases]) => {
+        let targetIndex = headers.findIndex(header => header.toLowerCase() === canonical.toLowerCase());
+        const sourceIndexes = [canonical, ...aliases]
+            .map(alias => headers.findIndex(header => header.toLowerCase() === alias.toLowerCase()))
+            .filter(index => index !== -1);
+        if (!sourceIndexes.length) return;
+        if (targetIndex === -1) {
+            targetIndex = headers.length;
+            headers.push(canonical);
+            rows.forEach(row => row.push(""));
+        }
+        rows.forEach(row => {
+            const sourceIndex = sourceIndexes.find(index => String(row[index] || "").trim()) ??
+                sourceIndexes[0];
+            const multiplier = SCREENING_ALIAS_MULTIPLIERS[headers[sourceIndex].toLowerCase()] || 1;
+            const value = row[sourceIndex] || "";
+            row[targetIndex] = value && multiplier !== 1
+                ? String(Number(value) * multiplier)
+                : value;
+        });
+    });
+    const ensureColumn = (aliases, name) => {
+        const existingIndex = aliases
+            .map(alias => headers.findIndex(header => header.toLowerCase() === alias.toLowerCase()))
+            .find(index => index !== -1);
+        if (existingIndex !== undefined) return existingIndex;
+        headers.push(name);
+        rows.forEach(row => row.push(""));
+        return headers.length - 1;
+    };
+
+    const idIndex = ensureColumn(["component_id", "part_id", "id"], "component_id");
+    const typeIndex = ensureColumn(["component_type", "type", "component"], "component_type");
+    const lotIndex = ensureColumn(["lot_id", "lot", "batch_id", "batch"], "lot_id");
+
+    if (screeningMode === "single") {
+        rows[0][idIndex] = document.getElementById("componentId").value.trim();
+        rows[0][typeIndex] = document.getElementById("componentType").value;
+        rows[0][lotIndex] = document.getElementById("lotId").value.trim();
+    } else {
+        rows.forEach(row => {
+            if (screeningMode === "lot") {
+                row[typeIndex] = document.getElementById("componentType").value;
+            }
+            if (!String(row[lotIndex] || "").trim()) {
+                row[lotIndex] = document.getElementById("lotId").value.trim();
+            }
+        });
+    }
+
+    return [headers, ...rows]
+        .map(row => row.map(serializeCSVValue).join(","))
+        .join("\r\n");
+}
+
+/* =====================================================
+   FILE SELECTION / UPLOAD
+===================================================== */
+
+async function handleSelectedFile(file) {
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+        showMessage("Please select a CSV file.", "error");
+        return;
+    }
+
+    selectedFile = file;
+    screeningId = `SCR-${Date.now()}`;
+    selectedCsvText = "";
+    resetAnalysisView();
+    validationDetailsPanel.hidden = true;
+    validationDetailsPanel.open = false;
+
+    if (selectedFileName) selectedFileName.textContent = file.name;
+    if (selectedFileSize) selectedFileSize.textContent = formatFileSize(file.size);
+    if (selectedFileBox) selectedFileBox.style.display = "flex";
+    if (screeningFileInfo) screeningFileInfo.style.display = "grid";
+    if (infoFileName) infoFileName.textContent = file.name;
+    if (infoFileSize) infoFileSize.textContent = formatFileSize(file.size);
+    document.getElementById("screeningIdDisplay").textContent = screeningId;
+
+    if (uploadStatus) uploadStatus.textContent = "Reading CSV...";
+
+    try {
+        selectedCsvText = await file.text();
+        validateUploadedCSV(selectedCsvText);
+    } catch (error) {
+        console.error("CSV read error:", error);
+        selectedFile = null;
+        selectedCsvText = "";
+        if (startScreening) startScreening.disabled = true;
+        if (uploadStatus) uploadStatus.textContent = "Error";
+        showMessage("Could not read the CSV file. Please select it again.", "error");
+    }
+}
+
+if (fileInput) {
+    fileInput.addEventListener("change", function (event) {
+        const file = event.target.files && event.target.files[0];
+        handleSelectedFile(file);
+    });
+}
+
+if (dropArea) {
+    ["dragenter", "dragover"].forEach(eventName => {
+        dropArea.addEventListener(eventName, event => {
+            event.preventDefault();
+            dropArea.classList.add("drag-over");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(eventName => {
+        dropArea.addEventListener(eventName, event => {
+            event.preventDefault();
+            dropArea.classList.remove("drag-over");
+        });
+    });
+
+    dropArea.addEventListener("drop", event => {
+        const file = event.dataTransfer?.files?.[0];
+        handleSelectedFile(file);
+    });
+}
+
+if (removeFile) {
+    removeFile.addEventListener("click", function () {
+        selectedFile = null;
+        validationDetails = null;
+        screeningId = null;
+        selectedCsvText = "";
+        if (fileInput) fileInput.value = "";
+        if (selectedFileBox) selectedFileBox.style.display = "none";
+        if (screeningFileInfo) screeningFileInfo.style.display = "none";
+        if (validationDetailsPanel) {
+            validationDetailsPanel.hidden = true;
+            validationDetailsPanel.open = false;
+        }
+        screeningPipelineSection.hidden = true;
+        screeningResultsSection.hidden = true;
+        screeningExplanationSection.hidden = true;
+        const selectedFileLabel = document.getElementById("selectedFile");
+        if (selectedFileLabel) {
+            selectedFileLabel.textContent = "No file selected";
+            selectedFileLabel.style.display = "";
+        }
+        if (componentCount) componentCount.textContent = "0";
+        if (validationStatus) validationStatus.textContent = "Waiting";
+        document.getElementById("screeningIdDisplay").textContent = "Auto-generated";
+        if (uploadStatus) uploadStatus.textContent = "Ready";
+        if (startScreening) startScreening.disabled = true;
+        showMessage("File removed. Select a CSV file to continue.");
+    });
+}
 
 /* =====================================================
    START SCREENING
 ===================================================== */
 
 if (startScreening) {
+    startScreening.addEventListener("click", async function () {
+        if (!selectedFile) {
+            showMessage("Please select a CSV file first.", "error");
+            return;
+        }
 
+        startScreening.disabled = true;
+        screeningPipelineSection.hidden = false;
+        resetProcessSteps();
 
-    startScreening.addEventListener(
-        "click",
-        async function() {
+        try {
+            updateStep("stepValidation", "active");
+            startScreening.textContent = "VALIDATING DATA...";
+            await wait(300);
+            updateStep("stepValidation", "completed");
 
-
-            if (!selectedFile) {
-
-
-                showMessage(
-                    "Please select a CSV file first.",
-                    "error"
-                );
-
-
-                return;
-
-            }
-
-
-
-            startScreening.disabled =
-                true;
-
-
-            startScreening.textContent =
-                "VALIDATING DATA...";
-
-
-
-            resetProcessSteps();
-
-            try {
-
-
-
-            /* =========================================
-               STEP 1 — VALIDATION
-            ========================================= */
-
-            updateStep(
-                "stepValidation",
-                "active"
-            );
-
-
-            await wait(500);
-
-
-            updateStep(
-                "stepValidation",
-                "completed"
-            );
-
-
-
-            startScreening.textContent =
-                "RUNNING MODULE A...";
             updateStep("stepModuleA", "active");
+            startScreening.textContent = "RUNNING MODULE A...";
 
-            const moduleAForm = new FormData();
-            moduleAForm.append("file", selectedFile);
-            const moduleAResponse = await fetch(
-                ML_API_URL + "/module-a",
-                { method: "POST", body: moduleAForm }
+            const formData = new FormData();
+            const analysisCsv = prepareAnalysisCSV(validationDetails);
+            const analysisFile = new File([analysisCsv], selectedFile.name, { type: "text/csv" });
+            formData.append("file", analysisFile);
+            formData.append("screening_id", screeningId || `SCR-${Date.now()}`);
+            formData.append("circuit_id", screeningMode === "circuit"
+                ? document.getElementById("circuitId").value.trim()
+                : "");
+            formData.append("screening_mode", screeningMode);
+            formData.append("component_type", document.getElementById("componentType").value);
+            formData.append("lot_id", document.getElementById("lotId").value.trim());
+            formData.append("screening_type", document.getElementById("screeningType")?.value || "Burn-In");
+            const screeningUser = JSON.parse(localStorage.getItem("vyomixUser") || "{}");
+            formData.append("user_email", screeningUser.email || "anonymous");
+
+            const response = await fetch(
+                ML_API_URL + "/screening/analyze",
+                { method: "POST", body: formData }
             );
-            const moduleAData = await moduleAResponse.json();
 
-            if (!moduleAResponse.ok || !moduleAData.success) {
-                throw new Error(
-                    moduleAData.message || "Module A analysis failed."
-                );
+            const data = await response.json();
+
+            if (!response.ok || data.success === false) {
+                throw new Error(data.message || "Screening analysis failed.");
             }
 
             updateStep("stepModuleA", "completed");
-            startScreening.textContent =
-                "RUNNING MODULE B...";
             updateStep("stepModuleB", "active");
-
-            const moduleBFile = await createModuleBFile(selectedFile);
-            const moduleBForm = new FormData();
-            moduleBForm.append("file", moduleBFile);
-            const moduleBResponse = await fetch(
-                ML_API_URL + "/module-b/analyze",
-                { method: "POST", body: moduleBForm }
-            );
-            const moduleBData = await moduleBResponse.json();
-
-            if (!moduleBResponse.ok || !moduleBData.success) {
-                throw new Error(
-                    moduleBData.message || "Module B prediction failed."
-                );
-            }
-
+            startScreening.textContent = "RUNNING MODULE B...";
+            await wait(300);
             updateStep("stepModuleB", "completed");
 
-            const moduleBById = new Map(
-                (moduleBData.results || []).map(result => [
-                    result.component_id,
-                    result
-                ])
-            );
-            const resultsBody = document.getElementById("resultsBody");
-            const resultsTable = document.getElementById(
-                "screeningResultsTable"
-            );
-            const screeningEmpty = document.getElementById("screeningEmpty");
-            let passCount = 0;
-            let monitorCount = 0;
-            let rejectCount = 0;
-            const moduleAAnomalyCount = (moduleAData.results || [])
-                .filter(result => result.status === "Anomaly")
-                .length;
-            const moduleBAtRiskCount = (moduleBData.results || [])
-                .filter(result => result.risk === "High" || result.risk === "Review")
-                .length;
-
-            resultsBody.innerHTML = "";
-
-            const pipelineResults = buildScreeningResults(
-                moduleAData.results || [],
-                moduleBData.results || []
-            );
-
-            pipelineResults.forEach(function (result) {
-                if (result.status === FINAL_STATUS.rejected) rejectCount++;
-                else if (result.status === FINAL_STATUS.review) monitorCount++;
-                else passCount++;
-
-                const moduleBResult = result.module_b || {};
-                const predictions = moduleBResult.predictions || {};
-                const row = document.createElement("tr");
-                row.innerHTML = `
-                    <td>${result.component_id}</td>
-                    <td>${result.module_a?.status || "-"}</td>
-                    <td>${predictions.RDSon_mOhm_168h ?? moduleBResult.score ?? "-"}</td>
-                    <td>${moduleBResult.measurements?.drift ?? "-"}</td>
-                    <td>${result.status}</td>
-                    <td>${result.reason}</td>
-                `;
-                resultsBody.appendChild(row);
-            });
-
-            document.getElementById("totalScreened").textContent =
-                moduleAData.results?.length || 0;
-            document.getElementById("passedCount").textContent = passCount;
-            document.getElementById("monitorCount").textContent = monitorCount;
-            document.getElementById("rejectedCount").textContent = rejectCount;
-            screeningEmpty.style.display = "none";
-            resultsTable.style.display = "block";
+            const pipelineResults = renderBackendResults(data);
 
             updateStep("stepFinal", "completed");
-            resultStatus.textContent = "Screening Complete";
-            uploadStatus.textContent = "Completed";
-            showMessage(
-                "Module A and Module B completed successfully.",
-                "success"
-            );
+            screeningResultsSection.hidden = false;
+            screeningExplanationSection.hidden = false;
 
-            const savedUser = JSON.parse(
-                localStorage.getItem("vyomixUser") || "{}"
+            const accepted = data.accepted ?? pipelineResults.filter(r => normalizeFinalStatus(r) === FINAL_STATUS.accepted).length;
+            const review = data.review ?? pipelineResults.filter(r => normalizeFinalStatus(r) === FINAL_STATUS.review).length;
+            const rejected = data.rejected ?? pipelineResults.filter(r => normalizeFinalStatus(r) === FINAL_STATUS.rejected).length;
+            const moduleAUnavailable = pipelineResults.filter(
+                result => result.module_a?.available === false
+            ).length;
+            const moduleBForecasts = pipelineResults.filter(
+                result => result.module_b?.available !== false && result.module_b?.predicted_168h != null
+            ).length;
+            resultStatus.textContent = review
+                ? "Screening Complete — Review Required"
+                : "Screening Complete";
+            uploadStatus.textContent = review ? "Review required" : "Completed";
+            showMessage(
+                moduleAUnavailable
+                    ? `${review} component(s) require review. Module A is not configured; ${moduleBForecasts} component-specific 168h forecast(s) were generated where supported.`
+                    : review
+                        ? `${review} component(s) require engineering review.`
+                        : "Screening and final classification completed.",
+                review ? "info" : "success"
             );
-            const screeningSaveResponse = await fetch(AUTH_API_URL + "/screenings", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    screening_id: screeningId,
-                    user_email: savedUser.email || "anonymous",
-                    filename: selectedFile.name,
-                    total_components: moduleAData.results?.length || 0,
-                    pass_count: passCount,
-                    monitor_count: monitorCount,
-                    reject_count: rejectCount,
-                    module_a_anomaly_count: moduleAAnomalyCount,
-                    module_b_at_risk_count: moduleBAtRiskCount,
-                    review_count: monitorCount,
-                    failed_count: rejectCount,
-                    module_a: moduleAData.results || [],
-                    module_b: moduleBData.results || [],
-                    results: pipelineResults
-                })
-            });
-            const screeningSaveData = await screeningSaveResponse.json();
-            if (!screeningSaveResponse.ok || !screeningSaveData.success) {
-                throw new Error(
-                    screeningSaveData.message || "Completed screening could not be saved."
-                );
+            const savedUser = JSON.parse(localStorage.getItem("vyomixUser") || "{}");
+
+            /* Save full analysis locally for Dashboard / History / Reports integration. */
+            localStorage.setItem("vyomixLatestScreeningResult", JSON.stringify(data));
+
+            /* Preserve existing database save flow. */
+            try {
+                const saveResponse = await fetch(ML_API_URL + "/screenings", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        screening_id: data.screening_id || screeningId,
+                        user_email: savedUser.email || "anonymous",
+                        filename: selectedFile.name,
+                        circuit_id: data.circuit_id || (screeningMode === "circuit" ? document.getElementById("circuitId")?.value : ""),
+                        lot_id: screeningMode === "lot"
+                            ? data.lot_id || ""
+                            : data.lot_id || document.getElementById("lotId")?.value || "",
+                        total_components: pipelineResults.length || data.total_components || 0,
+                        pass_count: accepted,
+                        monitor_count: review,
+                        reject_count: rejected,
+                        module_a: pipelineResults.map(r => r.module_a || {}),
+                        module_b: pipelineResults.map(r => r.module_b || {}),
+                        results: pipelineResults
+                    })
+                });
+
+                const saveData = await saveResponse.json();
+                if (!saveResponse.ok || saveData.success === false) {
+                    console.warn("Screening completed but database save failed:", saveData);
+                }
+            } catch (saveError) {
+                console.warn("Screening completed but database save request failed:", saveError);
             }
 
             const screeningState = {
-                screeningId: screeningSaveData.screening_id,
+                screeningId: data.screening_id || screeningId,
+                circuitId: data.circuit_id || (screeningMode === "circuit" ? document.getElementById("circuitId")?.value : ""),
+                lotId: screeningMode === "lot"
+                    ? data.lot_id || ""
+                    : data.lot_id || document.getElementById("lotId")?.value || "",
+                screeningType: data.screening_type || document.getElementById("screeningType")?.value || "Burn-In",
                 filename: selectedFile.name,
-                completedAt: screeningSaveData.created_at,
-                total: moduleAData.results?.length || 0,
-                pass: passCount,
-                monitor: monitorCount,
-                reject: rejectCount,
-                moduleA: moduleAData.results || [],
-                moduleB: moduleBData.results || [],
-                results: pipelineResults
+                total: pipelineResults.length || data.total_components || 0,
+                pass: accepted,
+                monitor: review,
+                reject: rejected,
+                results: pipelineResults,
+                rawResponse: data,
+                updatedAt: new Date().toISOString()
             };
-            localStorage.setItem(
-                "vyomixActiveScreening",
-                JSON.stringify(screeningState)
-            );
-            resultStatus.textContent =
-                "Complete • " + screeningSaveData.screening_id;
 
-            localStorage.setItem(
-                "vyomixAnalysisSummary",
-                JSON.stringify({
-                    updatedAt: new Date().toISOString(),
-                    screeningId: screeningSaveData.screening_id,
-                    total: moduleAData.results?.length || 0,
-                    normal: passCount,
-                    anomalies: rejectCount,
-                    moduleAAnomalies: moduleAAnomalyCount,
-                    moduleBAtRisk: moduleBAtRiskCount,
-                    review: monitorCount,
-                    failed: rejectCount,
-                    predictions: moduleBData.prediction_count || 0,
-                    highRisk: moduleBData.high_risk_count || 0
-                })
-            );
+            localStorage.setItem("vyomixActiveScreening", JSON.stringify(screeningState));
+            localStorage.setItem("vyomixAnalysisSummary", JSON.stringify({
+                updatedAt: new Date().toISOString(),
+                screeningId: screeningState.screeningId,
+                total: screeningState.total,
+                normal: accepted,
+                review,
+                failed: rejected
+            }));
 
             const finalScreeningSummary = document.getElementById("finalScreeningSummary");
             const finalScreeningCounts = document.getElementById("finalScreeningCounts");
             const finalScreeningIds = document.getElementById("finalScreeningIds");
+
             if (finalScreeningSummary) {
                 finalScreeningSummary.style.display = "block";
-                finalScreeningCounts.textContent = `ACCEPTED: ${passCount} | REVIEW / AT-RISK: ${monitorCount} | REJECTED: ${rejectCount}`;
+                finalScreeningCounts.textContent = `ACCEPTED: ${accepted} | REVIEW: ${review} | REJECTED: ${rejected}`;
                 finalScreeningIds.textContent = [
-                    `Accepted: ${pipelineResults.filter(result => result.status === FINAL_STATUS.accepted).map(result => result.component_id).join(", ") || "None"}`,
-                    `Review: ${pipelineResults.filter(result => result.status === FINAL_STATUS.review).map(result => result.component_id).join(", ") || "None"}`,
-                    `Rejected: ${pipelineResults.filter(result => result.status === FINAL_STATUS.rejected).map(result => result.component_id).join(", ") || "None"}`
+                    `Accepted: ${pipelineResults.filter(r => normalizeFinalStatus(r) === FINAL_STATUS.accepted).map(r => r.component_id).join(", ") || "None"}`,
+                    `Review: ${pipelineResults.filter(r => normalizeFinalStatus(r) === FINAL_STATUS.review).map(r => r.component_id).join(", ") || "None"}`,
+                    `Rejected: ${pipelineResults.filter(r => normalizeFinalStatus(r) === FINAL_STATUS.rejected).map(r => r.component_id).join(", ") || "None"}`
                 ].join(" | ");
             }
 
+            resultStatus.textContent = `Complete • ${screeningState.screeningId}`;
+            startScreening.disabled = false;
+            startScreening.textContent = screeningMode === "single"
+                ? "START MONITORING →"
+                : screeningMode === "lot" ? "START LOT / BATCH SCREENING →" : "START CIRCUIT MONITORING →";
 
-            startScreening.disabled =
-                false;
-
-
-            startScreening.textContent =
-                "START SCREENING →";
-
-            } catch (error) {
-                console.error("Screening pipeline error:", error);
-                updateStep("stepFinal", "waiting");
-                resultStatus.textContent = "Screening Failed";
-                uploadStatus.textContent = "Error";
-                showMessage(
-                    error.message || "The screening pipeline could not be completed.",
-                    "error"
-                );
-                startScreening.disabled = false;
-                startScreening.textContent = "START SCREENING →";
-            }
-
-
+        } catch (error) {
+            console.error("Screening pipeline error:", error);
+            updateStep("stepModuleA", "waiting");
+            updateStep("stepModuleB", "waiting");
+            updateStep("stepFinal", "waiting");
+            resultStatus.textContent = "Screening Failed";
+            uploadStatus.textContent = "Error";
+            showMessage(error.message || "The screening pipeline could not be completed.", "error");
+            startScreening.disabled = false;
+            startScreening.textContent = screeningMode === "single"
+                ? "START MONITORING →"
+                : screeningMode === "lot" ? "START LOT / BATCH SCREENING →" : "START CIRCUIT MONITORING →";
         }
-    );
-
+    });
 }
-
 
 
 /* =====================================================

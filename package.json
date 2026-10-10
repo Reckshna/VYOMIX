@@ -4,6 +4,7 @@
   "description": "VYOMIX desktop app",
   "main": "main.js",
   "scripts": {
+    "prestart": "node scripts/ensure-python-env.js",
     "start": "electron .",
     "pack": "electron-builder --dir",
     "dist": "electron-builder"

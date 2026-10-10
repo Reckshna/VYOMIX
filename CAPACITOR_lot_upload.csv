@@ -1,0 +1,2 @@
+Component_ID,Component_Type,Lot_ID,Capacitance_uF_0h,Capacitance_uF_24h,ESR_Ohm_0h,ESR_Ohm_24h,LeakageCurrent_uA_0h,LeakageCurrent_uA_24h,Voltage_V_0h,Voltage_V_24h
+C001,CAPACITOR,LOT-001,100.6,99.13,0.352,0.361,15.08,16.92,5.00,5.02

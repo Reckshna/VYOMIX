@@ -3,6 +3,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const net = require('net');
+const { resolvePythonRoot } = require('./scripts/ensure-python-env.js');
 
 if (!app || typeof app.whenReady !== 'function') {
     console.error('VYOMIX must be started with Electron. Use "npm start" or launch VYOMIX.exe.');
@@ -18,14 +19,35 @@ function getApplicationPaths() {
     const appRoot = app.isPackaged
         ? path.join(process.resourcesPath, 'app')
         : __dirname;
-    const pythonRoot = app.isPackaged
-        ? process.resourcesPath
-        : __dirname;
+    const pythonRoot = process.env.VYOMIX_PYTHON_ROOT || resolvePythonRoot();
 
     return {
         appRoot,
-        pythonPath: path.join(pythonRoot, '.venv', 'Scripts', 'python.exe')
+        pythonPath: path.join(pythonRoot, 'Scripts', 'python.exe')
     };
+}
+
+function getMlWorkspacePath() {
+    const configuredPath = process.env.VYOMIX_ML_ROOT;
+    const candidates = configuredPath
+        ? [path.resolve(configuredPath)]
+        : [
+            path.resolve(__dirname, '..', 'VYOMIX_ML'),
+            path.resolve(path.dirname(app.getPath('exe')), 'VYOMIX_ML')
+        ];
+    const mlRoot = candidates.find(candidate =>
+        fs.existsSync(path.join(candidate, 'api.py')) &&
+        fs.existsSync(path.join(candidate, 'models', 'anomaly_threshold.joblib'))
+    );
+
+    if (!mlRoot) {
+        throw new Error(
+            'The trained VYOMIX_ML workspace was not found. Set VYOMIX_ML_ROOT ' +
+            'to the folder containing api.py and models\\.'
+        );
+    }
+
+    return mlRoot;
 }
 
 function checkPort(port) {
@@ -77,8 +99,9 @@ async function waitForBackend(port, name, backendProcess) {
     );
 }
 
-function startBackend(application, port, name) {
+function startBackend(application, port, name, workingDirectory) {
     const { appRoot, pythonPath } = getApplicationPaths();
+    const backendRoot = workingDirectory || appRoot;
 
     if (!fs.existsSync(pythonPath)) {
         throw new Error(
@@ -93,6 +116,8 @@ function startBackend(application, port, name) {
         [
             '-m',
             'uvicorn',
+            '--app-dir',
+            backendRoot,
             application,
             '--host',
             '127.0.0.1',
@@ -100,10 +125,12 @@ function startBackend(application, port, name) {
             String(port)
         ],
         {
-            cwd: appRoot,
+            cwd: backendRoot,
             env: {
                 ...process.env,
-                PYTHONPATH: appRoot
+                PYTHONPATH: [backendRoot, appRoot, process.env.PYTHONPATH]
+                    .filter(Boolean)
+                    .join(path.delimiter)
             },
             windowsHide: true
         }
@@ -136,13 +163,13 @@ function startBackend(application, port, name) {
     return backend;
 }
 
-async function ensureBackend(application, port, name) {
+async function ensureBackend(application, port, name, workingDirectory) {
     if (await checkPort(port)) {
         console.log(`${name} is already running on port ${port}`);
         return null;
     }
 
-    const backend = startBackend(application, port, name);
+    const backend = startBackend(application, port, name, workingDirectory);
     await waitForBackend(port, name, backend);
     return backend;
 }
@@ -192,11 +219,16 @@ async function createWindow() {
 
     try {
         await ensureBackend('backend.main:app', 8000, 'VYOMIX AUTH');
-        await ensureBackend('backend.main2:app', 8003, 'VYOMIX ML');
+        const mlRoot = getMlWorkspacePath();
+        await ensureBackend('api:app', 8001, 'VYOMIX TRAINED MODELS', mlRoot);
+        await ensureBackend('backend.api.main:app', 8003, 'VYOMIX ML');
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        console.error(`VYOMIX startup failed:\n${message}`);
-        dialog.showErrorBox('VYOMIX backend startup failed', message);
+        const actionableMessage = /Application Control policy has blocked this file|DLL load failed|ImportError/.test(message)
+            ? `${message}\n\nThe ML backend is failing before serving requests because a native Python dependency (NumPy/pandas) is being blocked by Windows application-control policy. This is not a missing trained-model file problem.`
+            : message;
+        console.error(`VYOMIX startup failed:\n${actionableMessage}`);
+        dialog.showErrorBox('VYOMIX backend startup failed', actionableMessage);
         stopBackends();
         app.quit();
         return;

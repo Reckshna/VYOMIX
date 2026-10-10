@@ -289,6 +289,15 @@ class VerifyOTPRequest(BaseModel):
     otp: str
 
 
+class ResetPasswordRequest(BaseModel):
+
+    email: str
+
+    otp: str
+
+    password: str
+
+
 class AnalysisResult(BaseModel):
 
     component_id: str = ""
@@ -755,6 +764,65 @@ def verify_otp(request: VerifyOTPRequest):
 
 
 # ==========================================
+# RESET PASSWORD
+# ==========================================
+
+@app.post("/reset-password")
+def reset_password(request: ResetPasswordRequest):
+
+    email = request.email.strip().lower()
+    entered_otp = request.otp.strip()
+
+    if len(request.password) < 8:
+        return {
+            "success": False,
+            "message": "Password must be at least 8 characters long",
+        }
+
+    stored_data = otp_storage.get(email)
+    if not stored_data:
+        return {
+            "success": False,
+            "message": "No verification code found. Please request a new one.",
+        }
+
+    if datetime.now() > stored_data["expires_at"]:
+        del otp_storage[email]
+        return {
+            "success": False,
+            "message": "Verification code has expired. Please request a new one.",
+        }
+
+    if entered_otp != stored_data["otp"]:
+        return {
+            "success": False,
+            "message": "Invalid verification code. Please try again.",
+        }
+
+    conn = sqlite3.connect(DATABASE)
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE users SET password = ? WHERE email = ?",
+        (hash_password(request.password), email),
+    )
+    updated = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+
+    if not updated:
+        return {
+            "success": False,
+            "message": "Email address is not registered",
+        }
+
+    del otp_storage[email]
+    return {
+        "success": True,
+        "message": "Password updated successfully",
+    }
+
+
+# ==========================================
 # ANALYSIS STORAGE
 # ==========================================
 
@@ -1018,6 +1086,13 @@ def screening_component_lists(rows):
                 else "REJECTED / FAIL" if raw_status in ("REJECTED / FAIL", "FAIL / HIGH RISK")
                 else raw_status
             )
+            module_b_predictions = module_b.get("predictions") or {}
+            module_b_measurements = module_b.get("measurements") or {}
+            module_b_prediction = module_b_predictions.get("Primary_Value_168h")
+            if module_b_prediction is None:
+                module_b_prediction = module_b_measurements.get("predicted_168h")
+            if module_b_prediction is None:
+                module_b_prediction = module_b_predictions.get("RDSon_mOhm_168h")
             item = {
                 "screening_id": screening_id,
                 "component_id": result.get("component_id", ""),
@@ -1028,8 +1103,8 @@ def screening_component_lists(rows):
                 "module_a_score": module_a.get("score", module_a.get("anomaly_score")),
                 "module_a_threshold": module_a.get("threshold"),
                 "module_b_risk": module_b.get("risk", ""),
-                "module_b_prediction": (module_b.get("predictions") or {}).get("RDSon_mOhm_168h"),
-                "module_b_drift": (module_b.get("measurements") or {}).get("drift")
+                "module_b_prediction": module_b_prediction,
+                "module_b_drift": module_b_measurements.get("drift")
             }
             lists["total"].append(item)
 

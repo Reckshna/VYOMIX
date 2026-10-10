@@ -13,6 +13,8 @@
     <link rel="stylesheet"
           href="style.css">
 
+    <script src="module-upload.js"></script>
+
 </head>
 
 
@@ -26,10 +28,6 @@
 <aside class="sidebar">
 
     <div class="sidebar-brand">
-
-        <div class="brand-symbol">
-            🚀
-        </div>
 
         <div>
 
@@ -159,8 +157,8 @@
 
             <div class="user-profile">
 
-                <div class="user-avatar">
-                    👤
+                <div class="user-avatar" id="userAvatar">
+                    U
                 </div>
 
                 <div class="user-details">
@@ -210,6 +208,75 @@
 
     </section>
 
+    <section class="mode-selector">
+
+        <div class="section-header">
+            <div>
+                <h3>What do you want to monitor?</h3>
+                <p>Choose a component or circuit dataset for Module A anomaly analysis.</p>
+            </div>
+            <span>Monitoring Mode</span>
+        </div>
+
+        <div class="mode-grid mode-grid-batch">
+            <button type="button" class="mode-card active" data-mode="single" aria-pressed="true">
+                <div class="mode-card-head">
+                    <span class="mode-icon">◉</span>
+                    <span class="mode-badge">SINGLE COMPONENT</span>
+                </div>
+                <h4>Single Component</h4>
+                <p>Analyze one component of the selected type.</p>
+            </button>
+            <button type="button" class="mode-card" data-mode="circuit" aria-pressed="false">
+                <div class="mode-card-head">
+                    <span class="mode-icon">▣</span>
+                    <span class="mode-badge">FULL CIRCUIT</span>
+                </div>
+                <h4>Full Circuit</h4>
+                <p>Screen each component independently and aggregate its results.</p>
+            </button>
+            <button type="button" class="mode-card" data-mode="lot" aria-pressed="false">
+                <div class="mode-card-head">
+                    <span class="mode-icon">▤</span>
+                    <span class="mode-badge">LOT / BATCH</span>
+                </div>
+                <h4>Lot / Batch</h4>
+                <p>Screen many items of one component type independently.</p>
+            </button>
+        </div>
+    </section>
+
+    <section class="content-card">
+        <div class="section-header">
+            <div>
+                <h3>Analysis Information</h3>
+                <p>Provide an identifier and lot context for the uploaded data.</p>
+            </div>
+            <span>Configuration</span>
+        </div>
+        <div class="screening-file-info configuration-grid">
+            <div class="screening-info-box" id="singleComponentFields">
+                <label for="componentType">Component Type</label>
+                <select id="componentType">
+                    <option value="mosfet">MOSFET</option>
+                    <option value="resistor">Resistor</option>
+                    <option value="diode">Diode</option>
+                    <option value="capacitor">Capacitor</option>
+                </select>
+                <label for="componentId">Component ID</label>
+                <input id="componentId" type="text" placeholder="e.g. Q01" required>
+            </div>
+            <div class="screening-info-box" id="circuitFields" hidden>
+                <label for="circuitId">Circuit ID</label>
+                <input id="circuitId" type="text" placeholder="e.g. CIR-001" required>
+            </div>
+            <div class="screening-info-box">
+                <label for="lotId">Lot / Batch ID</label>
+                <input id="lotId" type="text" placeholder="Optional lot or batch ID">
+            </div>
+        </div>
+    </section>
+
     <!-- =================================================
          UPLOAD
     ================================================= -->
@@ -220,13 +287,10 @@
 
             <div>
 
-                <h3>
-                    Upload Screening Data
-                </h3>
+                <h3 id="uploadHeading">Upload MOSFET Data</h3>
 
-                <p>
-                    Upload a CSV file containing burn-in
-                    measurement data.
+                <p id="uploadDescription">
+                    Upload one MOSFET's measurement data as a CSV.
                 </p>
 
             </div>
@@ -245,11 +309,11 @@
             </div>
 
             <h3>
-                Upload Component Data
+                <span id="dropHeading">Upload Single MOSFET CSV</span>
             </h3>
 
             <p>
-                Drag &amp; drop your CSV file here
+                <span id="dropDescription">Drag &amp; drop the MOSFET CSV file here</span>
             </p>
 
             <span>
@@ -330,6 +394,11 @@
                     0
                 </strong>
 
+            </div>
+
+            <div class="file-info-item">
+                <span>Validation Status</span>
+                <strong id="validationStatus">Waiting</strong>
             </div>
 
         </div>
@@ -877,10 +946,10 @@ dropArea.addEventListener(
    HANDLE FILE
 ===================================================== */
 
-function handleFile(file) {
+async function handleFile(file) {
 
     if (
-        !file.name
+        !file?.name
             .toLowerCase()
             .endsWith(".csv")
     ) {
@@ -897,31 +966,18 @@ function handleFile(file) {
         return;
     }
 
-
-    localStorage.removeItem("vyomixActiveScreening");
-    selectedCSVFile =
-        file;
-
-
-    selectedFile.textContent =
-        "Selected: " + file.name;
-
-
-    fileName.textContent =
-        file.name;
-
-
-    fileSize.textContent =
-        formatFileSize(file.size);
-
-
-    fileInformation.style.display =
-        "grid";
-
-
     analyzeButton.disabled =
         true;
-
+    resultsBody.replaceChildren();
+    resultsEmpty.style.display = "flex";
+    resultsTableContainer.style.display = "none";
+    explanationEmpty.style.display = "flex";
+    explanationContent.style.display = "none";
+    resultStatus.textContent = "Waiting for data";
+    normalComponents.textContent = "0";
+    anomalyComponents.textContent = "0";
+    pendingComponents.textContent = "0";
+    totalComponents.textContent = "0";
 
     uploadMessage.textContent =
         "Reading CSV data...";
@@ -929,8 +985,22 @@ function handleFile(file) {
     uploadMessage.className =
         "upload-message info";
 
-
-    readCSV(file);
+    try {
+        const preparedFile = await moduleUpload.prepare(file);
+        localStorage.removeItem("vyomixActiveScreening");
+        selectedCSVFile = preparedFile;
+        moduleUpload.displayFile(file);
+        readCSV(preparedFile);
+    } catch (error) {
+        selectedCSVFile = null;
+        componentRows = [];
+        analyzeButton.disabled = true;
+        componentCount.textContent = "0";
+        totalComponents.textContent = "0";
+        pendingComponents.textContent = "0";
+        uploadMessage.textContent = error.message;
+        uploadMessage.className = "upload-message error";
+    }
 
 }
 
@@ -989,32 +1059,6 @@ function readCSV(file) {
 
                 /*
                 ------------------------------------------------
-                CHECK REQUIRED MODEL COLUMNS
-                ------------------------------------------------
-                */
-
-                const rawColumns = [
-                    "IGSS_uA_0h", "IGSS_uA_24h",
-                    "IDSS_uA_0h", "IDSS_uA_24h",
-                    "VGSth_V_0h", "VGSth_V_24h",
-                    "RDSon_mOhm_0h", "RDSon_mOhm_24h"
-                ];
-                const hasProcessedColumns = MODEL_COLUMNS.every(
-                    column => csvHeaders.includes(column)
-                );
-                const hasRawColumns = rawColumns.every(
-                    column => csvHeaders.includes(column)
-                );
-
-                if (!hasProcessedColumns && !hasRawColumns) {
-                    throw new Error(
-                        "CSV must contain either the 32 processed model columns or the raw 0h and 24h measurement columns."
-                    );
-                }
-
-
-                /*
-                ------------------------------------------------
                 FIND COMPONENT ID
                 ------------------------------------------------
                 */
@@ -1025,7 +1069,9 @@ function readCSV(file) {
 
                     "component_id",
 
-                    "id"
+                    "id",
+
+                    "component"
 
                 ];
 
@@ -1113,6 +1159,8 @@ function readCSV(file) {
                                 "Component " + i
                               ).trim()
                             : "Component " + i;
+
+                    row.__componentType = row.component_type || row.type || "";
 
 
                     csvRows.push(row);
@@ -1384,6 +1432,23 @@ function formatFileSize(bytes) {
 
 }
 
+const moduleUpload = window.VyomixModuleUpload.configure({
+    buttonId: "analyzeButton",
+    componentLabel: "MOSFET",
+    actionLabel: "anomaly analysis",
+    singleButton: "🔍 Analyze Component",
+    circuitButton: "🔍 Analyze Circuit",
+    lotButton: "🔍 Analyze Lot / Batch",
+    formatSize: formatFileSize,
+    onValidation(result) {
+        componentCount.textContent = result.count.toLocaleString();
+    },
+    onContextChange() {
+        const sourceFile = moduleUpload.getSourceFile();
+        if (sourceFile) handleFile(sourceFile);
+    }
+});
+
 
 
 /* =====================================================
@@ -1498,6 +1563,7 @@ analyzeButton.addEventListener(
             normalCount = analysisData.normal_components || 0;
             anomalyCount = analysisData.anomaly_components || 0;
             completedCount = analysisData.total_components || 0;
+            const reviewCount = analysisData.review_components || 0;
 
             (analysisData.results || []).forEach(function (result) {
                 const sourceRow = componentRows.find(function (row) {
@@ -1519,16 +1585,25 @@ analyzeButton.addEventListener(
 
             normalComponents.textContent = normalCount.toLocaleString();
             anomalyComponents.textContent = anomalyCount.toLocaleString();
-            pendingComponents.textContent = "0";
+            pendingComponents.textContent = reviewCount.toLocaleString();
             totalComponents.textContent = completedCount.toLocaleString();
             componentCount.textContent = completedCount.toLocaleString();
-            resultStatus.textContent = "Analysis Complete";
-            uploadMessage.textContent =
-                "Module A analysis completed successfully for " +
-                completedCount + " components.";
-            uploadMessage.className = "upload-message success";
-            explanationText.textContent =
-                `Module A analyzed ${completedCount} components. Select a row to review its actual score against the population threshold. Anomalies are the components whose score meets or exceeds that threshold.`;
+            const unavailableCount = (analysisData.results || [])
+                .filter(result => result.available === false).length;
+            resultStatus.textContent = unavailableCount
+                ? "Model Unavailable"
+                : "Analysis Complete";
+            uploadMessage.textContent = unavailableCount
+                ? `Module A model is not configured for ${unavailableCount} component(s); no anomaly scores were generated.`
+                : "Module A analysis completed successfully for " +
+                  completedCount + " components, including " +
+                  reviewCount + " requiring review.";
+            uploadMessage.className = unavailableCount
+                ? "upload-message error"
+                : "upload-message success";
+            explanationText.textContent = unavailableCount
+                ? "The Module A anomaly model is not connected for this component type. Results are marked for review; no score or pass/fail decision was generated."
+                : `Module A analyzed ${completedCount} components. Select a row to review its score and classification.`;
             explanationEmpty.style.display = "none";
             explanationContent.style.display = "block";
 
@@ -1536,9 +1611,39 @@ analyzeButton.addEventListener(
                 analysisData,
                 selectedCSVFile.name
             );
-            uploadMessage.textContent +=
-                " Screening ID: " + activeScreening.screeningId +
-                ". Run Module B with the same dataset to finalize it.";
+            let analysisRunSaved = false;
+            try {
+                await window.vyomixSaveAnalysisRun(
+                    "Module A",
+                    analysisData,
+                    selectedCSVFile.name,
+                    activeScreening.screeningId
+                );
+                analysisRunSaved = true;
+            } catch (saveError) {
+                console.error("Unable to save Module A analysis:", saveError);
+                uploadMessage.textContent +=
+                    ` Analysis completed, but its results could not be saved: ${saveError.message}`;
+                uploadMessage.className = "upload-message error";
+            }
+
+            if (analysisRunSaved && activeScreening.moduleB?.length) {
+                try {
+                    const completedScreening =
+                        await window.vyomixPersistCompletedScreening(activeScreening);
+                    uploadMessage.textContent +=
+                        ` Combined screening ${completedScreening.screeningId} is saved to History, Dashboard, and Reports.`;
+                } catch (saveError) {
+                    console.error("Unable to save combined screening:", saveError);
+                    uploadMessage.textContent +=
+                        ` The Module A run is saved, but the combined screening could not be saved: ${saveError.message}`;
+                    uploadMessage.className = "upload-message error";
+                }
+            } else if (analysisRunSaved) {
+                uploadMessage.textContent +=
+                    " Module A results are saved to History, Dashboard, and Reports. " +
+                    "Run Module B with the same dataset to add the combined screening decision.";
+            }
 
             return;
 
@@ -1887,7 +1992,7 @@ analyzeButton.addEventListener(
                 localStorage.getItem("vyomixUser") || "{}"
             );
             await fetch(
-                AUTH_API_URL + "/analysis-runs",
+                ML_API_URL + "/analysis-runs",
                 {
                     method: "POST",
                     headers: {
@@ -1936,9 +2041,12 @@ analyzeButton.addEventListener(
             analyzeButton.disabled =
                 false;
 
-
             analyzeButton.textContent =
-                "🔍 Analyze Data";
+                moduleUpload.getMode() === "single"
+                    ? "🔍 Analyze Component"
+                    : moduleUpload.getMode() === "lot"
+                        ? "🔍 Analyze Lot / Batch"
+                        : "🔍 Analyze Circuit";
 
         }
 
@@ -1979,7 +2087,9 @@ function addResultRow(
 
         <td>
             ${escapeHTML(
-                Number(score).toFixed(2)
+                score !== null && score !== "" && Number.isFinite(Number(score))
+                    ? Number(score).toFixed(2)
+                    : "—"
             )}
         </td>
 

@@ -30,10 +30,6 @@
 
     <div class="sidebar-brand">
 
-        <div class="brand-symbol">
-            🚀
-        </div>
-
         <div>
 
             <h2>VYOMIX</h2>
@@ -932,7 +928,8 @@ const backendStatus = document.getElementById("backendStatus");
 
 Promise.all([
     fetch("http://127.0.0.1:8000/"),
-    fetch("http://127.0.0.1:8003/health")
+    fetch("http://127.0.0.1:8001/"),
+    fetch("http://127.0.0.1:8003/")
 ])
     .then(function (responses) {
         if (responses.every(function (response) { return response.ok; })) {

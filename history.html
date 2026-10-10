@@ -29,10 +29,6 @@
 
     <div class="sidebar-brand">
 
-        <div class="brand-symbol">
-            🚀
-        </div>
-
         <div>
 
             <h2>VYOMIX</h2>
@@ -822,12 +818,23 @@ function displayHistory() {
 
 
 
-                const matchesStatus =
-
-                    selectedStatus === "all" ||
+                const matchesStatus = selectedStatus === "all" ||
                     selectedStatus === "normal" && Number(record.passCount || 0) > 0 ||
                     selectedStatus === "review" && Number(record.reviewCount || 0) > 0 ||
-                    selectedStatus === "reject" && Number(record.rejectCount || 0) > 0;
+                    selectedStatus === "reject" && Number(record.rejectCount || 0) > 0 ||
+                    record.analysis_module && (record.results || []).some(result => {
+                        const moduleA = result.module_a || {};
+                        const moduleB = result.module_b || {};
+                        if (selectedStatus === "normal") {
+                            return ["Normal", "Pass"].includes(moduleA.status) ||
+                                ["Normal", "Accepted", "Low"].includes(moduleB.risk) &&
+                                record.analysis_module === "Module B";
+                        }
+                        if (selectedStatus === "review") {
+                            return moduleA.status === "Review" || moduleB.risk === "Review";
+                        }
+                        return moduleA.status === "Anomaly" || moduleB.risk === "High";
+                    });
 
 
 
@@ -855,11 +862,15 @@ function displayHistory() {
         historyData.forEach(function (record) {
             (record.results || []).forEach(function (result) {
                 const status = String(result.status || "").toLowerCase();
+                const moduleA = result.module_a || {};
+                const moduleB = result.module_b || {};
                 const matches = selectedStatus === "normal"
-                    ? status.includes("pass")
+                    ? status.includes("pass") || ["normal", "pass"].includes(String(moduleA.status || "").toLowerCase()) ||
+                      record.analysis_module === "Module B" && ["normal", "accepted", "low"].includes(String(moduleB.risk || "").toLowerCase())
                     : selectedStatus === "review"
-                        ? status.includes("review")
-                        : status.includes("reject") || status.includes("fail");
+                        ? status.includes("review") || moduleA.status === "Review" || moduleB.risk === "Review"
+                        : status.includes("reject") || status.includes("fail") ||
+                          moduleA.status === "Anomaly" || moduleB.risk === "High";
                 if (matches) {
                     const moduleA = result.module_a || {};
                     const moduleB = result.module_b || {};
@@ -870,7 +881,7 @@ function displayHistory() {
                         componentId: result.component_id,
                         status: result.status,
                         moduleAScore: moduleA.score ?? moduleA.anomaly_score ?? "-",
-                        predicted: predictions.RDSon_mOhm_168h ?? measurements.predicted_168h ?? "-",
+                        predicted: predictions.Primary_Value_168h ?? measurements.predicted_168h ?? predictions.RDSon_mOhm_168h ?? "-",
                         drift: measurements.drift ?? "-",
                         reason: result.reason || result.explanation || "-"
                     });
@@ -1052,7 +1063,8 @@ function showHistoryDetails(record) {
     const moduleBBody = document.getElementById("historyModuleBBody");
     if (!details || !body) return;
 
-    title.textContent = record.screeningId + " • Complete Results";
+    title.textContent = record.screeningId + " • " +
+        (record.analysis_module ? `${record.analysis_module} Results` : "Complete Results");
     summary.textContent =
         `${record.components} components | ${record.moduleAAnomalies} Module A anomalies | ` +
         `${record.moduleBAtRisk} Module B at-risk | ${record.status}`;
@@ -1070,7 +1082,7 @@ function showHistoryDetails(record) {
             result.component_id,
             moduleA.status || "-",
             result.module_a_explanation || moduleA.explanation || "-",
-            predictions.RDSon_mOhm_168h ?? measurements.predicted_168h ?? "-",
+            predictions.Primary_Value_168h ?? measurements.predicted_168h ?? predictions.RDSon_mOhm_168h ?? "-",
             moduleB.risk || "-",
             result.module_b_explanation || moduleB.explanation || "-",
             result.status || "-",
@@ -1112,7 +1124,7 @@ function showHistoryDetails(record) {
             moduleB.component_id || "-",
             moduleB.lot_batch || "-",
             moduleB.status || moduleB.risk || "-",
-            predictions.RDSon_mOhm_168h ?? measurements.predicted_168h ?? "-",
+            predictions.Primary_Value_168h ?? measurements.predicted_168h ?? predictions.RDSon_mOhm_168h ?? "-",
             measurements.drift ?? "-",
             moduleB.risk || "-",
             moduleB.explanation || "-"
@@ -1226,7 +1238,7 @@ const historyUser = JSON.parse(
     localStorage.getItem("vyomixUser") || "{}"
 );
 fetch(
-    "http://127.0.0.1:8000/screenings?user_email=" +
+    "http://127.0.0.1:8003/screenings?user_email=" +
     encodeURIComponent(historyUser.email || "anonymous")
 )
     .then(response => response.json())

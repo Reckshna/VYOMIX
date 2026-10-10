@@ -29,10 +29,6 @@
 
     <div class="sidebar-brand">
 
-        <div class="brand-symbol">
-            🚀
-        </div>
-
         <div>
 
             <h2>VYOMIX</h2>
@@ -323,6 +319,20 @@
 
         </section>
 
+        <section class="dashboard-latest-screening" aria-live="polite" aria-label="Latest screening">
+            <div class="dashboard-latest-icon" aria-hidden="true">◷</div>
+            <div class="dashboard-latest-copy">
+                <span class="dashboard-latest-label">LATEST SCREENING</span>
+                <h2 id="latestScreeningTitle">No screening data yet</h2>
+                <p id="latestScreeningDescription">Start a screening to see its latest results here.</p>
+            </div>
+            <span id="latestScreeningStatus" class="dashboard-latest-status">No runs yet</span>
+            <div class="dashboard-latest-actions">
+                <a href="history.html">View history</a>
+                <a href="screening.html" class="dashboard-latest-button">New screening</a>
+            </div>
+        </section>
+
 
 
         <!-- =================================================
@@ -549,85 +559,6 @@
                     <tbody id="dashboardComponentListBody"></tbody>
                 </table>
             </div>
-        </section>
-
-
-
-        <!-- =================================================
-             SCREENING STATUS
-        ================================================= -->
-
-        <section class="content-card">
-
-
-            <div class="section-header">
-
-
-                <div>
-
-                    <h3>
-
-                        Screening Status
-
-                    </h3>
-
-
-                    <p>
-
-                        Current component screening overview
-
-                    </p>
-
-                </div>
-
-
-                <span>
-
-                    Ready
-
-                </span>
-
-
-            </div>
-
-
-
-            <div class="empty-state">
-
-
-                <div class="empty-icon">
-
-                    ◷
-
-                </div>
-
-
-                <h4>
-
-                    <span id="latestScreeningTitle">No screening data yet</span>
-
-                </h4>
-
-
-                <p>
-
-                    <span id="latestScreeningDescription">Start a new screening to analyze your component burn-in data.</span>
-
-                </p>
-
-
-                <a
-                    href="screening.html"
-                    class="empty-action-button">
-
-                    Start New Screening
-
-                </a>
-
-
-            </div>
-
-
         </section>
 
 
@@ -1138,7 +1069,7 @@ const dashboardUser = JSON.parse(
     localStorage.getItem("vyomixUser") || "{}"
 );
 fetch(
-    "http://127.0.0.1:8000/screenings/summary?user_email=" +
+    "http://127.0.0.1:8003/screenings/summary?user_email=" +
     encodeURIComponent(dashboardUser.email || "anonymous")
 )
     .then(response => response.json())
@@ -1161,11 +1092,32 @@ fetch(
             return;
         }
 
+        const latestStatus = document.getElementById("latestScreeningStatus");
+        const latestModule = latest.analysis_module || "Combined screening";
+        const componentCount = latest.components ?? latest.total_components ?? 0;
+        const moduleAAnomalies = latest.moduleAAnomalies || 0;
+        const moduleBAtRisk = latest.moduleBAtRisk || 0;
+        const latestDecision = latest.analysis_module === "Module A"
+            ? moduleAAnomalies
+                ? `${moduleAAnomalies} ${moduleAAnomalies === 1 ? "anomaly" : "anomalies"}`
+                : "No anomalies"
+            : latest.analysis_module === "Module B"
+                ? moduleBAtRisk
+                    ? `${moduleBAtRisk} at-risk`
+                    : "No at-risk components"
+                : latest.status || "Complete";
+
         document.getElementById("latestScreeningTitle").textContent =
-            latest.screeningId + " • " + latest.status;
+            `${latest.screeningId || latest.screening_id} · ${latestModule}`;
         document.getElementById("latestScreeningDescription").textContent =
-            `${latest.components} components • ${latest.moduleAAnomalies} Module A anomalies • ` +
-            `${latest.moduleBAtRisk} Module B at-risk • ${latest.date}`;
+            `${componentCount} component${componentCount === 1 ? "" : "s"} · ${latestDecision} · ${latest.date || ""}`;
+        latestStatus.textContent = latestDecision;
+        latestStatus.dataset.tone = latestModule === "Module A"
+            ? moduleAAnomalies ? "danger" : "good"
+            : latestModule === "Module B"
+                ? moduleBAtRisk ? "warning" : "good"
+                : latest.status?.includes("REJECT") ? "danger"
+                    : latest.status?.includes("REVIEW") ? "warning" : "good";
     })
     .catch(error => console.error("Unable to load dashboard data:", error));
 
